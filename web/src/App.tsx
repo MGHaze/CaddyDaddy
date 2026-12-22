@@ -33,6 +33,7 @@ export default function App() {
   );
 
   const [auth, setAuth] = useState<AuthStatus | null>(null);
+  const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
   const [system, setSystem] = useState<SystemStatus | null>(null);
   const [sites, setSites] = useState<Site[]>([]);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
@@ -65,6 +66,7 @@ export default function App() {
       const [sys, list] = await Promise.all([api.systemStatus(), api.listSites()]);
       setSystem(sys);
       setSites(list);
+      setWorkspaceLoaded(true);
       setError(null);
       api
         .checkUpdate(false)
@@ -78,10 +80,12 @@ export default function App() {
   const loadAuth = useCallback(async () => {
     try {
       const st = await api.authStatus();
-      setAuth(st);
       if (st.setup_completed && st.authenticated) {
         await loadWorkspace();
+      } else {
+        setWorkspaceLoaded(false);
       }
+      setAuth(st);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -126,13 +130,14 @@ export default function App() {
 
   const handleLogout = async () => {
     await api.logout();
+    setWorkspaceLoaded(false);
     setSystem(null);
     setSites([]);
     setModal(null);
     await loadAuth();
   };
 
-  if (!auth) {
+  if (!auth || (auth.setup_completed && auth.authenticated && !workspaceLoaded && !error)) {
     return (
       <div className="flex min-h-dvh items-center justify-center text-[15px] text-[var(--text-muted)]">
         {error ?? t.loading}
