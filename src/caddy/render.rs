@@ -45,11 +45,14 @@ pub fn render_site_block(site: &Site, global_disable_http3: bool) -> String {
     let needs_tls_insecure = site.upstream_scheme == "https" && site.tls_insecure_skip_verify;
 
     lines.push(format!("    reverse_proxy {upstream_target} {{"));
-    lines.push("        header_up X-Real-Ip {remote_host}".to_string());
-    lines.push("        header_up X-Http-Version {http.request.proto}".to_string());
     if needs_host_override {
         lines.push("        header_up Host {upstream_hostport}".to_string());
+    } else {
+        // Explicit Host preservation is required for Caddy >= 2.11 on https:// upstreams
+        lines.push("        header_up Host {http.request.host}".to_string());
     }
+    lines.push("        header_up X-Real-Ip {remote_host}".to_string());
+    lines.push("        header_up X-Http-Version {http.request.proto}".to_string());
     if needs_tls_sni || needs_tls_insecure {
         lines.push("        transport http {".to_string());
         if needs_tls_sni {
@@ -178,6 +181,7 @@ mod tests {
         assert!(block.contains("encode zstd gzip"));
         assert!(block.contains("header -Alt-Svc"));
         assert!(block.contains("reverse_proxy https://10.0.0.5:443 {"));
+        assert!(block.contains("header_up Host {http.request.host}"));
         assert!(block.contains("header_up X-Real-Ip {remote_host}"));
         assert!(block.contains("header_up X-Http-Version {http.request.proto}"));
         assert!(block.contains("tls_server_name app.example.com"));
