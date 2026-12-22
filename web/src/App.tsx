@@ -286,6 +286,7 @@ export default function App() {
       {modal?.type === "site" && (
         <SiteSheet
           site={modal.site}
+          privacyMode={privacyMode}
           t={t}
           onClose={() => setModal(null)}
           onSaved={() => {

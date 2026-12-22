@@ -3,10 +3,12 @@ import { AlertCircle, Check, CheckCircle2, ChevronDown, Copy, Loader2, Trash2 } 
 import { api, type DnsCheckResult, type Site, type SiteInput } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import type { Dict } from "../lib/i18n";
+import { MASKED_IP, maskUpstream } from "../lib/privacy";
 import { Sheet } from "./Sheet";
 
 interface SiteSheetProps {
   site: Site | null;
+  privacyMode: boolean;
   t: Dict;
   onClose: () => void;
   onSaved: () => void;
@@ -31,7 +33,7 @@ function isApexDomain(raw: string): boolean {
   return (clean.match(/\./g) ?? []).length === 1;
 }
 
-export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
+export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetProps) {
   const [domain, setDomain] = useState(site?.domain ?? "");
   const [upstream, setUpstream] = useState(site?.upstream ?? "");
   const [scheme, setScheme] = useState<"http" | "https">(site?.upstream_scheme ?? "https");
@@ -169,7 +171,12 @@ export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
     }
   };
 
-  const currentRecords = dns ? [...dns.a_records, ...dns.aaaa_records].join(", ") : "";
+  const currentRecords = dns
+    ? privacyMode
+      ? MASKED_IP
+      : [...dns.a_records, ...dns.aaaa_records].join(", ")
+    : "";
+  const maskExisting = privacyMode && Boolean(site);
 
   return (
     <Sheet title={site ? t.editSiteTitle : t.addSiteTitle} onClose={onClose}>
@@ -182,7 +189,8 @@ export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
             type="text"
             required
             autoFocus={!site}
-            value={domain}
+            value={maskExisting ? "site.example" : domain}
+            readOnly={maskExisting}
             onChange={(e) => setDomain(e.target.value)}
             placeholder={t.domainPlaceholder}
             className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 font-mono-code text-[15px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
@@ -200,7 +208,7 @@ export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
                 <span className="inline-flex items-center gap-1.5 text-[var(--ok)]">
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                   <span>
-                    {t.dnsOk} ({dns.expected_ip})
+                    {t.dnsOk} ({privacyMode ? MASKED_IP : dns.expected_ip})
                   </span>
                 </span>
               ) : dns.status === "mismatch" || dns.status === "missing" ? (
@@ -216,7 +224,7 @@ export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
                       title={t.copy}
                       className="btn-transition inline-flex items-center gap-1 rounded-md border border-[var(--warn)]/40 bg-[var(--warn)]/10 px-1.5 py-0.5 font-mono-code text-[12px] text-[var(--text)] hover:border-[var(--warn)]"
                     >
-                      <span>{dns.expected_ip}</span>
+                      <span>{privacyMode ? MASKED_IP : dns.expected_ip}</span>
                       {copiedIp ? (
                         <Check className="h-3 w-3 text-[var(--ok)]" />
                       ) : (
@@ -265,7 +273,8 @@ export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
             <input
               type="text"
               required
-              value={upstream}
+              value={maskExisting ? maskUpstream(upstream) : upstream}
+              readOnly={maskExisting}
               onChange={(e) => handleUpstreamChange(e.target.value)}
               placeholder={t.upstreamPlaceholder}
               className="min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 font-mono-code text-[15px] text-[var(--text)] outline-none focus:border-[var(--accent)]"

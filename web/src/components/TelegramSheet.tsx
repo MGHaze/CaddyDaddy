@@ -188,7 +188,8 @@ export function TelegramSheet({ settings, privacyMode, t, onClose, onChanged }: 
               </label>
               <input
                 type="text"
-                value={chatId}
+                value={privacyMode && chatId ? maskChatId() : chatId}
+                readOnly={privacyMode && Boolean(chatId)}
                 onChange={(e) => setChatId(e.target.value)}
                 placeholder="123456789"
                 className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 font-mono-code text-[14px] text-[var(--text)] outline-none focus:border-[var(--accent)]"

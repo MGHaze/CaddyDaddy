@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ArrowUpCircle, CheckCircle2, FileCode2, RefreshCw } from "lucide-react";
 import { api, type Site, type SystemStatus } from "../lib/api";
 import type { Dict } from "../lib/i18n";
-import { maskCaddyfile } from "../lib/privacy";
+import { maskCaddyfile, MASKED_IP } from "../lib/privacy";
 import { Sheet } from "./Sheet";
 
 interface SettingsSheetProps {
@@ -115,7 +115,8 @@ export function SettingsSheet({
           <div className="mt-1.5 flex gap-2">
             <input
               type="text"
-              value={vpsIp}
+              value={privacyMode && vpsIp ? MASKED_IP : vpsIp}
+              readOnly={privacyMode && Boolean(vpsIp)}
               onChange={(e) => setVpsIp(e.target.value)}
               placeholder="203.0.113.10"
               className="min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 font-mono-code text-[14px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
@@ -137,7 +138,8 @@ export function SettingsSheet({
           </label>
           <input
             type="text"
-            value={panelDomain}
+            value={privacyMode && panelDomain ? "panel.example" : panelDomain}
+            readOnly={privacyMode && Boolean(panelDomain)}
             onChange={(e) => setPanelDomain(e.target.value)}
             placeholder={t.panelDomainPlaceholder}
             className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 font-mono-code text-[14px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
