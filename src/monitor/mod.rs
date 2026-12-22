@@ -64,9 +64,10 @@ pub async fn check_single_site(
     let upstream_res = checker::check_upstream(client_strict, client_insecure, site).await;
     let now = Utc::now();
 
-    // Check SSL if forced, unknown, or last check > 6h ago
+    // Check SSL if forced, unknown/error (so newly issued certs appear promptly), or last check > 6h ago
     let should_check_ssl = force_ssl
         || site.ssl_status == "unknown"
+        || site.ssl_status == "error"
         || site
             .last_checked_at
             .as_deref()

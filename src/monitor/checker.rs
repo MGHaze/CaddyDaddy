@@ -145,32 +145,44 @@ pub async fn check_ssl(domain: &str) -> SslCheckResult {
         .with_no_client_auth();
 
     let connector = TlsConnector::from(Arc::new(config));
-    let addr = format!("{domain}:443");
 
-    let connect_res = tokio::time::timeout(Duration::from_secs(6), async {
-        let tcp = TcpStream::connect(&addr).await?;
-        let _tls = connector.connect(server_name, tcp).await?;
+    // Try local Caddy listener (127.0.0.1:443) first with SNI = domain so we avoid
+    // NAT hairpinning issues on VPSes, falling back to external domain:443 if needed.
+    let local_res = tokio::time::timeout(Duration::from_secs(4), async {
+        let tcp = TcpStream::connect("127.0.0.1:443").await?;
+        let _tls = connector.connect(server_name.clone(), tcp).await?;
         Ok::<(), anyhow::Error>(())
     })
     .await;
 
-    match connect_res {
-        Ok(Ok(())) => {}
-        Ok(Err(e)) => {
-            return SslCheckResult {
-                status: "error".into(),
-                expires_at: None,
-                days_left: None,
-                error: Some(e.to_string()),
-            };
-        }
-        Err(_) => {
-            return SslCheckResult {
-                status: "error".into(),
-                expires_at: None,
-                days_left: None,
-                error: Some("TLS handshake timeout".into()),
-            };
+    let connected = matches!(local_res, Ok(Ok(())));
+    if !connected {
+        let addr = format!("{domain}:443");
+        let ext_res = tokio::time::timeout(Duration::from_secs(6), async {
+            let tcp = TcpStream::connect(&addr).await?;
+            let _tls = connector.connect(server_name, tcp).await?;
+            Ok::<(), anyhow::Error>(())
+        })
+        .await;
+
+        match ext_res {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => {
+                return SslCheckResult {
+                    status: "error".into(),
+                    expires_at: None,
+                    days_left: None,
+                    error: Some(e.to_string()),
+                };
+            }
+            Err(_) => {
+                return SslCheckResult {
+                    status: "error".into(),
+                    expires_at: None,
+                    days_left: None,
+                    error: Some("TLS handshake timeout".into()),
+                };
+            }
         }
     }
 
