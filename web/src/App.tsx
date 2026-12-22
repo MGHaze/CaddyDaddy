@@ -28,6 +28,9 @@ export default function App() {
     if (saved === "light") return false;
     return window.matchMedia("(prefers-color-scheme: dark)").matches;
   });
+  const [privacyMode, setPrivacyMode] = useState<boolean>(
+    () => localStorage.getItem("caddydaddy_privacy") === "true"
+  );
 
   const [auth, setAuth] = useState<AuthStatus | null>(null);
   const [system, setSystem] = useState<SystemStatus | null>(null);
@@ -44,6 +47,10 @@ export default function App() {
     document.documentElement.classList.toggle("dark", dark);
     localStorage.setItem("caddydaddy_theme", dark ? "dark" : "light");
   }, [dark]);
+
+  useEffect(() => {
+    localStorage.setItem("caddydaddy_privacy", privacyMode ? "true" : "false");
+  }, [privacyMode]);
 
   const toggleLang = () => {
     setLang((prev) => {
@@ -170,9 +177,11 @@ export default function App() {
         updateInfo={updateInfo}
         lang={lang}
         dark={dark}
+        privacyMode={privacyMode}
         t={t}
         onToggleLang={toggleLang}
         onToggleTheme={() => setDark((d) => !d)}
+        onTogglePrivacy={() => setPrivacyMode((p) => !p)}
         onOpenOrigin={() => setModal({ type: "origin" })}
         onOpenTelegram={() => setModal({ type: "telegram" })}
         onOpenSettings={() => setModal({ type: "settings" })}
@@ -238,10 +247,12 @@ export default function App() {
             </div>
           ) : (
             <div className="divide-y divide-[var(--border)]">
-              {filteredSites.map((site) => (
+              {filteredSites.map((site, idx) => (
                 <SiteRow
                   key={site.id}
                   site={site}
+                  index={idx}
+                  privacyMode={privacyMode}
                   checking={checkingId === site.id}
                   t={t}
                   onEdit={(s) => setModal({ type: "site", site: s })}
@@ -282,6 +293,7 @@ export default function App() {
       {modal?.type === "origin" && (
         <OriginHelperModal
           vpsIp={system?.settings.vps_public_ip ?? ""}
+          privacyMode={privacyMode}
           t={t}
           onClose={() => setModal(null)}
         />
@@ -290,6 +302,7 @@ export default function App() {
       {modal?.type === "telegram" && system && (
         <TelegramSheet
           settings={system.settings}
+          privacyMode={privacyMode}
           t={t}
           onClose={() => setModal(null)}
           onChanged={loadWorkspace}
@@ -299,6 +312,8 @@ export default function App() {
       {modal?.type === "settings" && system && (
         <SettingsSheet
           system={system}
+          sites={sites}
+          privacyMode={privacyMode}
           t={t}
           onClose={() => setModal(null)}
           onSaved={loadWorkspace}

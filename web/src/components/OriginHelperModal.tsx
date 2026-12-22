@@ -2,10 +2,12 @@ import { useState } from "react";
 import { AlertTriangle, Check, Copy } from "lucide-react";
 import { copyText } from "../lib/clipboard";
 import type { Dict } from "../lib/i18n";
+import { DEMO_IP } from "../lib/privacy";
 import { Sheet } from "./Sheet";
 
 interface OriginHelperModalProps {
   vpsIp: string;
+  privacyMode: boolean;
   t: Dict;
   onClose: () => void;
 }
@@ -51,9 +53,9 @@ function CodeBlock({ title, code, t }: { title: string; code: string; t: Dict })
   );
 }
 
-export function OriginHelperModal({ vpsIp, t, onClose }: OriginHelperModalProps) {
+export function OriginHelperModal({ vpsIp, privacyMode, t, onClose }: OriginHelperModalProps) {
   const [tab, setTab] = useState<Tab>("fastpanel");
-  const ip = vpsIp.trim() || "YOUR_PROXY_IP";
+  const ip = privacyMode ? DEMO_IP : vpsIp.trim() || "YOUR_PROXY_IP";
 
   const nginxSnippet = `# Trust proxy IP
 set_real_ip_from ${ip};

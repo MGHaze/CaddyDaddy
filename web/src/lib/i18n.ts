@@ -47,6 +47,8 @@ const dict = {
     originHelper: "Origin",
     telegram: "Telegram",
     settings: "Настройки",
+    privacyOn: "Режим приватности включён (IP и домены скрыты)",
+    privacyOff: "Скрыть IP и домены для скриншотов",
 
     // Sites list
     sitesTitle: "Сайты",
@@ -205,6 +207,8 @@ const dict = {
     originHelper: "Origin",
     telegram: "Telegram",
     settings: "Settings",
+    privacyOn: "Privacy mode on (IPs & domains hidden)",
+    privacyOff: "Hide IPs & domains for screenshots",
 
     // Sites list
     sitesTitle: "Sites",

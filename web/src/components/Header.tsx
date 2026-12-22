@@ -3,6 +3,8 @@ import {
   ArrowUpCircle,
   Check,
   Copy,
+  Eye,
+  EyeOff,
   LogOut,
   Moon,
   Send,
@@ -13,15 +15,18 @@ import {
 import type { SystemStatus, UpdateInfo } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import type { Dict, Lang } from "../lib/i18n";
+import { MASKED_IP } from "../lib/privacy";
 
 interface HeaderProps {
   system: SystemStatus | null;
   updateInfo: UpdateInfo | null;
   lang: Lang;
   dark: boolean;
+  privacyMode: boolean;
   t: Dict;
   onToggleLang: () => void;
   onToggleTheme: () => void;
+  onTogglePrivacy: () => void;
   onOpenOrigin: () => void;
   onOpenTelegram: () => void;
   onOpenSettings: () => void;
@@ -34,9 +39,11 @@ export function Header({
   updateInfo,
   lang,
   dark,
+  privacyMode,
   t,
   onToggleLang,
   onToggleTheme,
+  onTogglePrivacy,
   onOpenOrigin,
   onOpenTelegram,
   onOpenSettings,
@@ -46,6 +53,7 @@ export function Header({
   const [copiedIp, setCopiedIp] = useState(false);
 
   const ip = system?.settings.vps_public_ip || "";
+  const displayIp = privacyMode ? MASKED_IP : ip;
   const copyIp = async () => {
     if (!ip) return;
     if (await copyText(ip)) {
@@ -84,7 +92,7 @@ export function Header({
               title={t.copy}
               className="btn-transition hidden items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-0.5 text-[13px] font-mono-code text-[var(--text-muted)] hover:text-[var(--text)] sm:inline-flex"
             >
-              <span>{ip}</span>
+              <span>{displayIp}</span>
               {copiedIp ? (
                 <Check className="h-3.5 w-3.5 text-[var(--ok)]" />
               ) : (
@@ -116,6 +124,21 @@ export function Header({
               <span className="hidden sm:inline">v{updateInfo.latest_version}</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={onTogglePrivacy}
+            title={privacyMode ? t.privacyOn : t.privacyOff}
+            aria-pressed={privacyMode}
+            className="btn-transition rounded-lg p-1.5"
+            style={
+              privacyMode
+                ? { backgroundColor: "var(--surface-subtle)", color: "var(--accent)" }
+                : { color: "var(--text-muted)" }
+            }
+          >
+            {privacyMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
 
           <button
             type="button"
@@ -194,7 +217,7 @@ export function Header({
             onClick={copyIp}
             className="inline-flex items-center gap-1 font-mono-code text-[var(--text-muted)]"
           >
-            <span>{ip}</span>
+            <span>{displayIp}</span>
             {copiedIp ? (
               <Check className="h-3.5 w-3.5 text-[var(--ok)]" />
             ) : (

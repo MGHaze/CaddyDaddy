@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { ArrowUpCircle, CheckCircle2, FileCode2, RefreshCw } from "lucide-react";
-import { api, type SystemStatus } from "../lib/api";
+import { api, type Site, type SystemStatus } from "../lib/api";
 import type { Dict } from "../lib/i18n";
+import { maskCaddyfile } from "../lib/privacy";
 import { Sheet } from "./Sheet";
 
 interface SettingsSheetProps {
   system: SystemStatus;
+  sites: Site[];
+  privacyMode: boolean;
   t: Dict;
   onClose: () => void;
   onSaved: () => void;
@@ -14,6 +17,8 @@ interface SettingsSheetProps {
 
 export function SettingsSheet({
   system,
+  sites,
+  privacyMode,
   t,
   onClose,
   onSaved,
@@ -241,7 +246,16 @@ export function SettingsSheet({
 
         {caddyfile !== null && (
           <pre className="max-h-56 overflow-auto rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 font-mono-code text-[12px] leading-relaxed text-[var(--text)]">
-            <code>{caddyfile}</code>
+            <code>
+              {privacyMode
+                ? maskCaddyfile(
+                    caddyfile,
+                    sites,
+                    system.settings.panel_domain,
+                    system.settings.vps_public_ip
+                  )
+                : caddyfile}
+            </code>
           </pre>
         )}
 

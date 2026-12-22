@@ -2,16 +2,18 @@ import { useState, type FormEvent } from "react";
 import { CheckCircle2, Loader2, Send, Unlink } from "lucide-react";
 import { api, type PublicSettings } from "../lib/api";
 import type { Dict } from "../lib/i18n";
+import { maskChatId } from "../lib/privacy";
 import { Sheet } from "./Sheet";
 
 interface TelegramSheetProps {
   settings: PublicSettings;
+  privacyMode: boolean;
   t: Dict;
   onClose: () => void;
   onChanged: () => void;
 }
 
-export function TelegramSheet({ settings, t, onClose, onChanged }: TelegramSheetProps) {
+export function TelegramSheet({ settings, privacyMode, t, onClose, onChanged }: TelegramSheetProps) {
   const [token, setToken] = useState("");
   const [chatId, setChatId] = useState(settings.telegram_chat_id);
   const [enabled, setEnabled] = useState(settings.telegram_enabled);
@@ -109,7 +111,7 @@ export function TelegramSheet({ settings, t, onClose, onChanged }: TelegramSheet
           </span>
           {settings.telegram_chat_id && (
             <span className="font-mono-code text-[13px] text-[var(--text-muted)]">
-              ID: {settings.telegram_chat_id}
+              ID: {privacyMode ? maskChatId() : settings.telegram_chat_id}
             </span>
           )}
         </div>

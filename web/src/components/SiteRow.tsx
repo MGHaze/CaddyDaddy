@@ -1,9 +1,12 @@
 import { ExternalLink, Pencil, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { Site } from "../lib/api";
 import type { Dict } from "../lib/i18n";
+import { maskDomain, maskUpstream } from "../lib/privacy";
 
 interface SiteRowProps {
   site: Site;
+  index: number;
+  privacyMode: boolean;
   checking: boolean;
   t: Dict;
   onEdit: (site: Site) => void;
@@ -17,8 +20,19 @@ function sslDaysLeft(iso: string | null): number | null {
   return Math.floor(ms / (1000 * 60 * 60 * 24));
 }
 
-export function SiteRow({ site, checking, t, onEdit, onToggle, onCheck }: SiteRowProps) {
+export function SiteRow({
+  site,
+  index,
+  privacyMode,
+  checking,
+  t,
+  onEdit,
+  onToggle,
+  onCheck,
+}: SiteRowProps) {
   const days = sslDaysLeft(site.ssl_expires_at);
+  const displayDomain = privacyMode ? maskDomain(index) : site.domain;
+  const displayUpstream = privacyMode ? maskUpstream(site.upstream) : site.upstream;
 
   const statusColor = !site.enabled
     ? "var(--text-muted)"
@@ -51,20 +65,26 @@ export function SiteRow({ site, checking, t, onEdit, onToggle, onCheck }: SiteRo
             style={{ backgroundColor: statusColor }}
             title={statusText}
           />
-          <a
-            href={`https://${site.domain}`}
-            target="_blank"
-            rel="noreferrer"
-            className="group inline-flex min-w-0 items-center gap-1.5 font-mono-code text-[15px] font-medium text-[var(--text)] hover:text-[var(--accent)]"
-          >
-            <span className="truncate">{site.domain}</span>
-            <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-75" />
-          </a>
+          {privacyMode ? (
+            <span className="truncate font-mono-code text-[15px] font-medium text-[var(--text)]">
+              {displayDomain}
+            </span>
+          ) : (
+            <a
+              href={`https://${site.domain}`}
+              target="_blank"
+              rel="noreferrer"
+              className="group inline-flex min-w-0 items-center gap-1.5 font-mono-code text-[15px] font-medium text-[var(--text)] hover:text-[var(--accent)]"
+            >
+              <span className="truncate">{displayDomain}</span>
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-75" />
+            </a>
+          )}
         </div>
 
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 pl-5 text-[13px] text-[var(--text-muted)]">
           <span className="font-mono-code">
-            {site.upstream_scheme}://{site.upstream}
+            {site.upstream_scheme}://{displayUpstream}
           </span>
 
           <span className="tabular" style={{ color: statusColor }}>
