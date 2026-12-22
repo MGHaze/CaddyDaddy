@@ -12,6 +12,25 @@ interface SiteSheetProps {
   onSaved: () => void;
 }
 
+function cleanStartsWithWww(raw: string): boolean {
+  return raw
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .toLowerCase()
+    .startsWith("www.");
+}
+
+function isApexDomain(raw: string): boolean {
+  const clean = raw
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/.*$/, "")
+    .toLowerCase();
+  if (!clean || clean.startsWith("www.")) return false;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(clean)) return false;
+  return (clean.match(/\./g) ?? []).length === 1;
+}
+
 export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
   const [domain, setDomain] = useState(site?.domain ?? "");
   const [upstream, setUpstream] = useState(site?.upstream ?? "");
@@ -22,6 +41,8 @@ export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
     site?.pass_host_header ?? "preserve"
   );
   const [compression, setCompression] = useState(site?.enable_compression ?? true);
+  const [redirectWww, setRedirectWww] = useState(site ? site.redirect_www : true);
+  const [redirectWwwTouched, setRedirectWwwTouched] = useState(Boolean(site));
   const [http3Mode, setHttp3Mode] = useState<"inherit" | "disable" | "enable">(
     site?.disable_http3 === true ? "disable" : site?.disable_http3 === false ? "enable" : "inherit"
   );
@@ -73,6 +94,17 @@ export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
     };
   }, [domain]);
 
+  // Auto-toggle redirectWww for new sites based on whether user typed an apex domain or subdomain
+  useEffect(() => {
+    if (redirectWwwTouched) return;
+    const clean = domain.trim();
+    if (!clean) {
+      setRedirectWww(true);
+    } else if (clean.includes(".")) {
+      setRedirectWww(isApexDomain(clean));
+    }
+  }, [domain, redirectWwwTouched]);
+
   const handleCopyExpectedIp = async (ip: string) => {
     if (await copyText(ip)) {
       setCopiedIp(true);
@@ -106,6 +138,7 @@ export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
       disable_http3:
         http3Mode === "inherit" ? null : http3Mode === "disable" ? true : false,
       enable_compression: compression,
+      redirect_www: cleanStartsWithWww(domain) ? false : redirectWww,
       custom_directives: customDirectives,
     };
 
@@ -347,6 +380,28 @@ export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
                   <div className="text-[13px] text-[var(--text-muted)]">{t.compressionHint}</div>
                 </div>
               </label>
+
+              {!cleanStartsWithWww(domain) && (
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={redirectWww}
+                    onChange={(e) => {
+                      setRedirectWwwTouched(true);
+                      setRedirectWww(e.target.checked);
+                    }}
+                    className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+                  />
+                  <div>
+                    <div className="text-[14px] font-medium text-[var(--text)]">
+                      {t.redirectWwwLabel}
+                    </div>
+                    <div className="text-[13px] text-[var(--text-muted)]">
+                      {t.redirectWwwHint}
+                    </div>
+                  </div>
+                </label>
+              )}
 
               <div>
                 <label className="block text-[13px] font-medium text-[var(--text)]">

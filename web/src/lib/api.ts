@@ -42,6 +42,7 @@ export interface Site {
   pass_host_header: "preserve" | "upstream";
   disable_http3: boolean | null;
   enable_compression: boolean;
+  redirect_www: boolean;
   custom_directives: string;
   last_status: "up" | "down" | "unknown";
   last_http_code: number | null;
@@ -64,6 +65,7 @@ export interface SiteInput {
   pass_host_header: "preserve" | "upstream";
   disable_http3: boolean | null;
   enable_compression: boolean;
+  redirect_www: boolean;
   custom_directives: string;
 }
 

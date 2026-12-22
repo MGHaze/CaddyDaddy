@@ -97,6 +97,7 @@ pub async fn update(
             pass_host_header: previous.pass_host_header,
             disable_http3: previous.disable_http3,
             enable_compression: previous.enable_compression,
+            redirect_www: Some(previous.redirect_www),
             custom_directives: previous.custom_directives,
         };
         let _ = state.store.with_conn(|c| sites::update_site(c, &id, rollback));

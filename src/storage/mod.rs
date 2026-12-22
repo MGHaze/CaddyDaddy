@@ -124,6 +124,7 @@ mod tests {
                         pass_host_header: "preserve".into(),
                         disable_http3: None,
                         enable_compression: true,
+                        redirect_www: None,
                         custom_directives: "".into(),
                     },
                 )

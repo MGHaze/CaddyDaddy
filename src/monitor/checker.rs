@@ -40,7 +40,10 @@ pub async fn check_upstream(
         client_strict
     };
 
-    let mut req = client.get(&url).timeout(Duration::from_secs(10));
+    let mut req = client
+        .get(&url)
+        .header("User-Agent", format!("CaddyDaddy-Monitor/{}", crate::config::VERSION))
+        .timeout(Duration::from_secs(10));
     if site.pass_host_header == "preserve" {
         req = req.header("Host", &site.domain);
     }

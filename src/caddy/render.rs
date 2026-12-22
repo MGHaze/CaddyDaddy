@@ -76,6 +76,17 @@ pub fn render_site_block(site: &Site, global_disable_http3: bool) -> String {
     }
 
     lines.push("}".to_string());
+
+    if site.redirect_www && !site.domain.starts_with("www.") {
+        lines.push(String::new());
+        lines.push(format!("www.{} {{", site.domain));
+        if disable_h3 {
+            lines.push("    header -Alt-Svc".to_string());
+        }
+        lines.push(format!("    redir https://{}{{uri}} permanent", site.domain));
+        lines.push("}".to_string());
+    }
+
     lines.join("\n")
 }
 
@@ -158,6 +169,7 @@ mod tests {
             pass_host_header: "preserve".into(),
             disable_http3: None,
             enable_compression: true,
+            redirect_www: true,
             custom_directives: "header X-Proxy CaddyDaddy".into(),
             extra_json: "{}".into(),
             last_status: "unknown".into(),
@@ -187,6 +199,8 @@ mod tests {
         assert!(block.contains("tls_server_name app.example.com"));
         assert!(block.contains("tls_insecure_skip_verify"));
         assert!(block.contains("header X-Proxy CaddyDaddy"));
+        assert!(block.contains("www.app.example.com {"));
+        assert!(block.contains("redir https://app.example.com{uri} permanent"));
     }
 
     #[test]

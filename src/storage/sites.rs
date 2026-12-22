@@ -15,6 +15,7 @@ pub struct Site {
     pub pass_host_header: String,
     pub disable_http3: Option<bool>,
     pub enable_compression: bool,
+    pub redirect_www: bool,
     pub custom_directives: String,
     pub extra_json: String,
     pub last_status: String,
@@ -46,6 +47,8 @@ pub struct SiteInput {
     pub disable_http3: Option<bool>,
     #[serde(default = "default_true")]
     pub enable_compression: bool,
+    #[serde(default)]
+    pub redirect_www: Option<bool>,
     #[serde(default)]
     pub custom_directives: String,
 }
@@ -110,6 +113,17 @@ impl SiteInput {
     }
 }
 
+pub fn is_apex_domain(domain: &str) -> bool {
+    let d = domain.trim().to_lowercase();
+    if d.is_empty() || d.starts_with("www.") {
+        return false;
+    }
+    if d.parse::<std::net::IpAddr>().is_ok() {
+        return false;
+    }
+    d.matches('.').count() == 1
+}
+
 fn row_to_site(row: &Row<'_>) -> rusqlite::Result<Site> {
     let disable_http3: Option<i64> = row.get(7)?;
     Ok(Site {
@@ -122,25 +136,26 @@ fn row_to_site(row: &Row<'_>) -> rusqlite::Result<Site> {
         pass_host_header: row.get(6)?,
         disable_http3: disable_http3.map(|v| v != 0),
         enable_compression: row.get::<_, i64>(8)? != 0,
-        custom_directives: row.get(9)?,
-        extra_json: row.get(10)?,
-        last_status: row.get(11)?,
-        last_http_code: row.get(12)?,
-        last_latency_ms: row.get(13)?,
-        consecutive_failures: row.get::<_, i64>(14)? as u32,
-        down_since: row.get(15)?,
-        ssl_expires_at: row.get(16)?,
-        ssl_status: row.get(17)?,
-        ssl_alert_sent: row.get::<_, i64>(18)? != 0,
-        last_checked_at: row.get(19)?,
-        created_at: row.get(20)?,
-        updated_at: row.get(21)?,
+        redirect_www: row.get::<_, i64>(9)? != 0,
+        custom_directives: row.get(10)?,
+        extra_json: row.get(11)?,
+        last_status: row.get(12)?,
+        last_http_code: row.get(13)?,
+        last_latency_ms: row.get(14)?,
+        consecutive_failures: row.get::<_, i64>(15)? as u32,
+        down_since: row.get(16)?,
+        ssl_expires_at: row.get(17)?,
+        ssl_status: row.get(18)?,
+        ssl_alert_sent: row.get::<_, i64>(19)? != 0,
+        last_checked_at: row.get(20)?,
+        created_at: row.get(21)?,
+        updated_at: row.get(22)?,
     })
 }
 
 const SELECT_COLS: &str = r#"
     id, domain, upstream, enabled, upstream_scheme, tls_insecure_skip_verify,
-    pass_host_header, disable_http3, enable_compression, custom_directives,
+    pass_host_header, disable_http3, enable_compression, redirect_www, custom_directives,
     extra_json, last_status, last_http_code, last_latency_ms, consecutive_failures,
     down_since, ssl_expires_at, ssl_status, ssl_alert_sent, last_checked_at,
     created_at, updated_at
@@ -170,15 +185,22 @@ pub fn get_site(conn: &Connection, id: &str) -> Result<Option<Site>> {
 
 pub fn create_site(conn: &Connection, input: SiteInput) -> Result<Site> {
     let input = input.normalize()?;
+    let redirect_www = if input.domain.starts_with("www.") {
+        false
+    } else {
+        input
+            .redirect_www
+            .unwrap_or_else(|| is_apex_domain(&input.domain))
+    };
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
     conn.execute(
         r#"
         INSERT INTO sites (
             id, domain, upstream, enabled, upstream_scheme, tls_insecure_skip_verify,
-            pass_host_header, disable_http3, enable_compression, custom_directives,
+            pass_host_header, disable_http3, enable_compression, redirect_www, custom_directives,
             created_at, updated_at
-        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
         "#,
         params![
             id,
@@ -190,6 +212,7 @@ pub fn create_site(conn: &Connection, input: SiteInput) -> Result<Site> {
             input.pass_host_header,
             input.disable_http3.map(i64::from),
             i64::from(input.enable_compression),
+            i64::from(redirect_www),
             input.custom_directives,
             now,
             now,
@@ -200,6 +223,13 @@ pub fn create_site(conn: &Connection, input: SiteInput) -> Result<Site> {
 
 pub fn update_site(conn: &Connection, id: &str, input: SiteInput) -> Result<Site> {
     let input = input.normalize()?;
+    let redirect_www = if input.domain.starts_with("www.") {
+        false
+    } else {
+        input
+            .redirect_www
+            .unwrap_or_else(|| is_apex_domain(&input.domain))
+    };
     let now = Utc::now().to_rfc3339();
     let affected = conn.execute(
         r#"
@@ -212,8 +242,9 @@ pub fn update_site(conn: &Connection, id: &str, input: SiteInput) -> Result<Site
             pass_host_header = ?7,
             disable_http3 = ?8,
             enable_compression = ?9,
-            custom_directives = ?10,
-            updated_at = ?11
+            redirect_www = ?10,
+            custom_directives = ?11,
+            updated_at = ?12
         WHERE id = ?1
         "#,
         params![
@@ -226,6 +257,7 @@ pub fn update_site(conn: &Connection, id: &str, input: SiteInput) -> Result<Site
             input.pass_host_header,
             input.disable_http3.map(i64::from),
             i64::from(input.enable_compression),
+            i64::from(redirect_www),
             input.custom_directives,
             now,
         ],

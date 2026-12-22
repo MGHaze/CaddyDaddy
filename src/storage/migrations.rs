@@ -43,6 +43,14 @@ const MIGRATIONS: &[(i64, &str)] = &[(
     CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
     CREATE INDEX IF NOT EXISTS idx_sites_domain ON sites(domain);
     "#,
+), (
+    2,
+    r#"
+    ALTER TABLE sites ADD COLUMN redirect_www INTEGER NOT NULL DEFAULT 1;
+    UPDATE sites SET redirect_www = 0
+    WHERE domain LIKE 'www.%'
+       OR (length(domain) - length(replace(domain, '.', ''))) != 1;
+    "#,
 )];
 
 pub fn run(conn: &Connection) -> Result<()> {
