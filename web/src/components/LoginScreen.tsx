@@ -46,8 +46,21 @@ export function LoginScreen({ lang, t, onToggleLang, onSuccess }: LoginScreenPro
         <p className="mt-1.5 text-[15px] text-[var(--text-muted)]">{t.loginSubtitle}</p>
 
         <form onSubmit={submit} className="mt-5 space-y-4">
+          {/* Visually hidden username so Chrome/Safari/Bitwarden autofill works without visible login field */}
+          <input
+            type="text"
+            name="username"
+            autoComplete="username"
+            value="admin"
+            readOnly
+            tabIndex={-1}
+            aria-hidden="true"
+            className="sr-only"
+          />
           <input
             type="password"
+            name="password"
+            autoComplete="current-password"
             required
             autoFocus
             value={password}

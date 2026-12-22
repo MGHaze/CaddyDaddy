@@ -70,12 +70,25 @@ export function SetupWizard({
         <p className="mt-1.5 text-[15px] text-[var(--text-muted)]">{t.setupSubtitle}</p>
 
         <form onSubmit={submit} className="mt-5 space-y-4">
+          {/* Visually hidden username so Chrome/Safari/Bitwarden save password cleanly */}
+          <input
+            type="text"
+            name="username"
+            autoComplete="username"
+            value="admin"
+            readOnly
+            tabIndex={-1}
+            aria-hidden="true"
+            className="sr-only"
+          />
           <div>
             <label className="block text-[13px] font-medium text-[var(--text)]">
               {t.passwordLabel}
             </label>
             <input
               type="password"
+              name="password"
+              autoComplete="new-password"
               required
               autoFocus
               minLength={6}
@@ -92,6 +105,8 @@ export function SetupWizard({
             </label>
             <input
               type="password"
+              name="confirm-password"
+              autoComplete="new-password"
               required
               minLength={6}
               value={confirm}

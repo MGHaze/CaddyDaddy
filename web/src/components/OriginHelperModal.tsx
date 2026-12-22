@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { AlertTriangle, Check, Copy } from "lucide-react";
+import { copyText } from "../lib/clipboard";
 import type { Dict } from "../lib/i18n";
 import { Sheet } from "./Sheet";
 
@@ -11,35 +12,39 @@ interface OriginHelperModalProps {
 
 type Tab = "fastpanel" | "nginx" | "caddy" | "ufw";
 
-function CodeBlock({ code, t }: { code: string; t: Dict }) {
+function CodeBlock({ title, code, t }: { title: string; code: string; t: Dict }) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1600);
+    if (await copyText(code)) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    }
   };
 
   return (
-    <div className="relative rounded-xl border border-[var(--border)] bg-[var(--bg)]">
-      <button
-        type="button"
-        onClick={handleCopy}
-        className="btn-transition absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[13px] font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
-      >
-        {copied ? (
-          <>
-            <Check className="h-3.5 w-3.5 text-[var(--ok)]" />
-            <span>{t.copied}</span>
-          </>
-        ) : (
-          <>
-            <Copy className="h-3.5 w-3.5" />
-            <span>{t.copy}</span>
-          </>
-        )}
-      </button>
-      <pre className="overflow-x-auto p-3.5 pr-24 font-mono-code text-[13px] leading-relaxed text-[var(--text)]">
+    <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg)]">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2">
+        <span className="text-[13px] font-medium text-[var(--text-muted)]">{title}</span>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="btn-transition inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--text)] hover:border-[var(--accent)]"
+        >
+          {copied ? (
+            <>
+              <Check className="h-3.5 w-3.5 text-[var(--ok)]" />
+              <span>{t.copied}</span>
+            </>
+          ) : (
+            <>
+              <Copy className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+              <span>{t.copy}</span>
+            </>
+          )}
+        </button>
+      </div>
+      <pre className="overflow-x-auto p-3.5 font-mono-code text-[13px] leading-relaxed text-[var(--text)]">
         <code>{code}</code>
       </pre>
     </div>
@@ -50,7 +55,7 @@ export function OriginHelperModal({ vpsIp, t, onClose }: OriginHelperModalProps)
   const [tab, setTab] = useState<Tab>("fastpanel");
   const ip = vpsIp.trim() || "YOUR_PROXY_IP";
 
-  const nginxSnippet = `# Доверять IP прокси сервера
+  const nginxSnippet = `# Trust proxy IP
 set_real_ip_from ${ip};
 real_ip_header X-Forwarded-For;
 real_ip_recursive on;`;
@@ -61,10 +66,8 @@ real_ip_recursive on;`;
     }
 }`;
 
-  const ufwSnippet = `# Allow HTTP/HTTPS only from this proxy VPS
-sudo ufw allow from ${ip} to any port 80 proto tcp
+  const ufwSnippet = `sudo ufw allow from ${ip} to any port 80 proto tcp
 sudo ufw allow from ${ip} to any port 443 proto tcp
-# Remove public 80/443 rules if present:
 sudo ufw delete allow 80/tcp
 sudo ufw delete allow 443/tcp
 sudo ufw reload`;
@@ -80,7 +83,7 @@ sudo ufw reload`;
     <Sheet title={t.originTitle} subtitle={t.originSubtitle} onClose={onClose}>
       <div className="space-y-4">
         {!vpsIp.trim() && (
-          <div className="rounded-xl border border-[var(--warn)]/40 bg-[var(--warn)]/10 px-3.5 py-2.5 text-[13px] text-[var(--warn)]">
+          <div className="rounded-xl border border-[var(--warn)]/40 bg-[var(--warn)]/10 px-3.5 py-2 text-[13px] text-[var(--warn)]">
             {t.vpsIpMissingNotice}
           </div>
         )}
@@ -104,51 +107,51 @@ sudo ufw reload`;
         </div>
 
         {tab === "fastpanel" && (
-          <div className="space-y-4">
-            <div>
-              <h3 className="text-[14px] font-semibold text-[var(--text)]">
-                {t.fpChecklistTitle}
-              </h3>
-              <ul className="mt-2 list-disc space-y-2 pl-5 text-[14px] text-[var(--text-muted)]">
-                <li>{t.fpItem1}</li>
-                <li>{t.fpItem2}</li>
-                <li>{t.fpItem3}</li>
-                <li>{t.fpItem4}</li>
-              </ul>
-            </div>
-            <div>
-              <div className="mb-1.5 text-[13px] font-medium text-[var(--text)]">
-                {t.realIpSnippetTitle} (Nginx)
+          <div className="space-y-3.5">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5">
+              <div className="text-[13px] font-semibold text-[var(--text)]">
+                {t.moveOrderTitle}
               </div>
-              <CodeBlock code={nginxSnippet} t={t} />
+              <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-[13px] text-[var(--text-muted)]">
+                <li>{t.moveStep1}</li>
+                <li>{t.moveStep2}</li>
+                <li>{t.moveStep3}</li>
+              </ol>
+            </div>
+
+            <div className="space-y-1 text-[13px] text-[var(--text-muted)]">
+              <div className="font-semibold text-[var(--text)]">{t.fpQuickSettingsTitle}</div>
+              <div>• {t.fpSettingSsl}</div>
+              <div>• {t.fpSettingGzip}</div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[13px] text-[var(--text-muted)]">
+                {t.fpIncludesHint}{" "}
+                <code className="font-mono-code text-[12px] text-[var(--text)]">
+                  /etc/nginx/fastpanel2-sites/&lt;user&gt;/&lt;domain&gt;.includes
+                </code>
+              </div>
+              <CodeBlock title={t.realIpSnippetTitle} code={nginxSnippet} t={t} />
             </div>
           </div>
         )}
 
         {tab === "nginx" && (
-          <div>
-            <div className="mb-1.5 text-[13px] font-medium text-[var(--text)]">
-              {t.realIpSnippetTitle}
-            </div>
-            <CodeBlock code={nginxSnippet} t={t} />
-          </div>
+          <CodeBlock title={t.realIpSnippetTitle} code={nginxSnippet} t={t} />
         )}
 
         {tab === "caddy" && (
-          <div>
-            <div className="mb-1.5 text-[13px] font-medium text-[var(--text)]">
-              {t.realIpSnippetTitle}
-            </div>
-            <CodeBlock code={caddySnippet} t={t} />
-          </div>
+          <CodeBlock title={t.realIpSnippetTitle} code={caddySnippet} t={t} />
         )}
 
         {tab === "ufw" && (
-          <div>
-            <div className="mb-1.5 text-[13px] font-medium text-[var(--text)]">
-              {t.ufwSnippetTitle}
+          <div className="space-y-3">
+            <div className="flex items-start gap-2.5 rounded-xl border border-[var(--warn)]/40 bg-[var(--warn)]/10 p-3 text-[13px] text-[var(--warn)]">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{t.ufwWarning}</span>
             </div>
-            <CodeBlock code={ufwSnippet} t={t} />
+            <CodeBlock title={t.ufwSnippetTitle} code={ufwSnippet} t={t} />
           </div>
         )}
       </div>

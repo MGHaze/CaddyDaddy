@@ -11,6 +11,7 @@ import {
   Sun,
 } from "lucide-react";
 import type { SystemStatus, UpdateInfo } from "../lib/api";
+import { copyText } from "../lib/clipboard";
 import type { Dict, Lang } from "../lib/i18n";
 
 interface HeaderProps {
@@ -47,9 +48,10 @@ export function Header({
   const ip = system?.settings.vps_public_ip || "";
   const copyIp = async () => {
     if (!ip) return;
-    await navigator.clipboard.writeText(ip);
-    setCopiedIp(true);
-    setTimeout(() => setCopiedIp(false), 1600);
+    if (await copyText(ip)) {
+      setCopiedIp(true);
+      setTimeout(() => setCopiedIp(false), 1600);
+    }
   };
 
   const caddyOk = system?.caddy.running ?? false;

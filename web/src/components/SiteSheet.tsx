@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { AlertCircle, CheckCircle2, ChevronDown, Loader2, Trash2 } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, ChevronDown, Copy, Loader2, Trash2 } from "lucide-react";
 import { api, type DnsCheckResult, type Site, type SiteInput } from "../lib/api";
+import { copyText } from "../lib/clipboard";
 import type { Dict } from "../lib/i18n";
 import { Sheet } from "./Sheet";
 
@@ -14,8 +15,9 @@ interface SiteSheetProps {
 export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
   const [domain, setDomain] = useState(site?.domain ?? "");
   const [upstream, setUpstream] = useState(site?.upstream ?? "");
-  const [scheme, setScheme] = useState<"http" | "https">(site?.upstream_scheme ?? "http");
-  const [skipTls, setSkipTls] = useState(site?.tls_insecure_skip_verify ?? false);
+  const [scheme, setScheme] = useState<"http" | "https">(site?.upstream_scheme ?? "https");
+  // Default: Cloudflare "Full" mode (strictTls = false -> tls_insecure_skip_verify = true)
+  const [strictTls, setStrictTls] = useState(site ? !site.tls_insecure_skip_verify : false);
   const [hostMode, setHostMode] = useState<"preserve" | "upstream">(
     site?.pass_host_header ?? "preserve"
   );
@@ -27,7 +29,7 @@ export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
   const [showAdvanced, setShowAdvanced] = useState(
     Boolean(
       site &&
-        (site.tls_insecure_skip_verify ||
+        (!site.tls_insecure_skip_verify ||
           site.pass_host_header === "upstream" ||
           site.disable_http3 !== null ||
           site.custom_directives.trim() !== "")
@@ -36,6 +38,7 @@ export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
 
   const [dns, setDns] = useState<DnsCheckResult | null>(null);
   const [dnsLoading, setDnsLoading] = useState(false);
+  const [copiedIp, setCopiedIp] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -70,6 +73,13 @@ export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
     };
   }, [domain]);
 
+  const handleCopyExpectedIp = async (ip: string) => {
+    if (await copyText(ip)) {
+      setCopiedIp(true);
+      setTimeout(() => setCopiedIp(false), 1600);
+    }
+  };
+
   const handleUpstreamChange = (val: string) => {
     if (val.startsWith("https://")) {
       setScheme("https");
@@ -91,7 +101,7 @@ export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
       upstream: upstream.trim(),
       enabled: site ? site.enabled : true,
       upstream_scheme: scheme,
-      tls_insecure_skip_verify: scheme === "https" ? skipTls : false,
+      tls_insecure_skip_verify: scheme === "https" ? !strictTls : false,
       pass_host_header: hostMode,
       disable_http3:
         http3Mode === "inherit" ? null : http3Mode === "disable" ? true : false,
@@ -126,6 +136,8 @@ export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
     }
   };
 
+  const currentRecords = dns ? [...dns.a_records, ...dns.aaaa_records].join(", ") : "";
+
   return (
     <Sheet title={site ? t.editSiteTitle : t.addSiteTitle} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
@@ -144,7 +156,7 @@ export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
           />
 
           {/* Live DNS indicator */}
-          <div className="mt-1.5 min-h-[20px] text-[13px]">
+          <div className="mt-1.5 min-h-[22px] text-[13px]">
             {dnsLoading ? (
               <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -158,22 +170,37 @@ export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
                     {t.dnsOk} ({dns.expected_ip})
                   </span>
                 </span>
-              ) : dns.status === "mismatch" ? (
-                <span className="inline-flex items-center gap-1.5 text-[var(--warn)]">
+              ) : dns.status === "mismatch" || dns.status === "missing" ? (
+                <div className="flex flex-wrap items-center gap-1.5 text-[var(--warn)]">
                   <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                   <span>
-                    {t.dnsMismatch}: {[...dns.a_records, ...dns.aaaa_records].join(", ")} (
-                    {dns.expected_ip})
+                    {dns.status === "missing" ? t.dnsMissing : t.dnsFixAction}
                   </span>
-                </span>
-              ) : dns.status === "unknown_vps_ip" ? (
-                <span className="text-[var(--text-muted)]">
-                  {t.dnsNeedIp} ({[...dns.a_records, ...dns.aaaa_records].join(", ")})
-                </span>
+                  {dns.expected_ip && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopyExpectedIp(dns.expected_ip)}
+                      title={t.copy}
+                      className="btn-transition inline-flex items-center gap-1 rounded-md border border-[var(--warn)]/40 bg-[var(--warn)]/10 px-1.5 py-0.5 font-mono-code text-[12px] text-[var(--text)] hover:border-[var(--warn)]"
+                    >
+                      <span>{dns.expected_ip}</span>
+                      {copiedIp ? (
+                        <Check className="h-3 w-3 text-[var(--ok)]" />
+                      ) : (
+                        <Copy className="h-3 w-3 text-[var(--text-muted)]" />
+                      )}
+                    </button>
+                  )}
+                  {currentRecords && (
+                    <span className="text-[var(--text-muted)]">
+                      ({t.dnsCurrentPrefix}: {currentRecords})
+                    </span>
+                  )}
+                </div>
               ) : (
-                <span className="inline-flex items-center gap-1.5 text-[var(--warn)]">
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                  <span>{t.dnsMissing}</span>
+                <span className="text-[var(--text-muted)]">
+                  {t.dnsNeedIp}
+                  {currentRecords ? ` (${currentRecords})` : ""}
                 </span>
               )
             ) : null}
@@ -213,22 +240,6 @@ export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
           </div>
         </div>
 
-        {/* Quick Skip TLS toggle surfaced immediately when HTTPS is selected */}
-        {scheme === "https" && (
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
-            <input
-              type="checkbox"
-              checked={skipTls}
-              onChange={(e) => setSkipTls(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
-            />
-            <div>
-              <div className="text-[14px] font-medium text-[var(--text)]">{t.skipTlsVerify}</div>
-              <div className="text-[13px] text-[var(--text-muted)]">{t.skipTlsVerifyHint}</div>
-            </div>
-          </label>
-        )}
-
         {/* Progressive disclosure: Advanced section */}
         <div className="border-t border-[var(--border)] pt-3">
           <button
@@ -246,6 +257,25 @@ export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
 
           {showAdvanced && (
             <div className="mt-3 space-y-4">
+              {scheme === "https" && (
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={strictTls}
+                    onChange={(e) => setStrictTls(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+                  />
+                  <div>
+                    <div className="text-[14px] font-medium text-[var(--text)]">
+                      {t.strictTlsVerify}
+                    </div>
+                    <div className="text-[13px] text-[var(--text-muted)]">
+                      {t.strictTlsVerifyHint}
+                    </div>
+                  </div>
+                </label>
+              )}
+
               <div>
                 <label className="block text-[13px] font-medium text-[var(--text)]">
                   {t.hostHeaderLabel}

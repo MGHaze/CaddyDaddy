@@ -1,4 +1,4 @@
-import { ArrowRight, ExternalLink, Pencil, RefreshCw, ShieldCheck, ShieldAlert } from "lucide-react";
+import { ExternalLink, Pencil, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { Site } from "../lib/api";
 import type { Dict } from "../lib/i18n";
 
@@ -63,11 +63,8 @@ export function SiteRow({ site, checking, t, onEdit, onToggle, onCheck }: SiteRo
         </div>
 
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 pl-5 text-[13px] text-[var(--text-muted)]">
-          <span className="inline-flex items-center gap-1 font-mono-code">
-            <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-            <span>
-              {site.upstream_scheme}://{site.upstream}
-            </span>
+          <span className="font-mono-code">
+            {site.upstream_scheme}://{site.upstream}
           </span>
 
           <span className="tabular" style={{ color: statusColor }}>
@@ -93,6 +90,11 @@ export function SiteRow({ site, checking, t, onEdit, onToggle, onCheck }: SiteRo
                       ? t.sslExpired
                       : `${t.sslExpiring} (${days ?? 0}${t.daysShort})`}
                   </span>
+                </>
+              ) : site.ssl_status === "error" ? (
+                <>
+                  <ShieldAlert className="h-3.5 w-3.5 text-[var(--warn)]" />
+                  <span className="text-[var(--warn)]">{t.sslError}</span>
                 </>
               ) : (
                 <span>{t.sslPending}</span>
