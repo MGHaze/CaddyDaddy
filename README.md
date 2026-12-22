@@ -23,6 +23,8 @@ Minimalist, single-binary, mobile-first web panel for **Caddy** reverse proxy. B
 curl -fsSL https://raw.githubusercontent.com/MGHaze/CaddyDaddy/main/scripts/install.sh | sudo bash
 ```
 
+*(Logged in as `root` on minimal Debian without `sudo`? Omit `sudo` and pipe directly to `| bash`.)*
+
 ## Local Development
 
 ```bash

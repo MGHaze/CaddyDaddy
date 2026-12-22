@@ -116,7 +116,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=$INSTALL_BIN serve --listen $LISTEN_ADDR --data-dir $DATA_DIR --caddy-dir $CADDY_DIR --github-repo $GITHUB_REPO
+ExecStart=$INSTALL_BIN --data-dir $DATA_DIR --caddy-dir $CADDY_DIR --github-repo $GITHUB_REPO serve --listen $LISTEN_ADDR
 Restart=always
 RestartSec=2
 LimitNOFILE=65536
@@ -127,6 +127,11 @@ EOF
 
   systemctl daemon-reload
   systemctl enable --now caddydaddy
+  sleep 1
+  if ! systemctl is-active --quiet caddydaddy; then
+    journalctl -u caddydaddy -n 20 --no-pager >&2 || true
+    err "caddydaddy service failed to start. Check logs above."
+  fi
 }
 
 install_caddy_if_missing

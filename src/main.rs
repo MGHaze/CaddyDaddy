@@ -31,16 +31,17 @@ use crate::storage::Store;
 )]
 struct Cli {
     /// Directory for SQLite database and app state
-    #[arg(long, env = "CADDYDADDY_DATA_DIR", default_value = "/var/lib/caddydaddy")]
+    #[arg(long, global = true, env = "CADDYDADDY_DATA_DIR", default_value = "/var/lib/caddydaddy")]
     data_dir: PathBuf,
 
     /// Directory for managed Caddyfile and sites/*.caddy
-    #[arg(long, env = "CADDYDADDY_CADDY_DIR", default_value = "/etc/caddydaddy")]
+    #[arg(long, global = true, env = "CADDYDADDY_CADDY_DIR", default_value = "/etc/caddydaddy")]
     caddy_dir: PathBuf,
 
     /// Caddy Admin API URL
     #[arg(
         long,
+        global = true,
         env = "CADDYDADDY_CADDY_ADMIN",
         default_value = "http://127.0.0.1:2019"
     )]
@@ -49,17 +50,18 @@ struct Cli {
     /// GitHub repo (owner/name) used for checking updates and changelog
     #[arg(
         long,
+        global = true,
         env = "CADDYDADDY_GITHUB_REPO",
         default_value = DEFAULT_GITHUB_REPO
     )]
     github_repo: String,
 
     /// Systemd service name (used on self-update)
-    #[arg(long, env = "CADDYDADDY_SERVICE", default_value = "caddydaddy")]
+    #[arg(long, global = true, env = "CADDYDADDY_SERVICE", default_value = "caddydaddy")]
     service_name: String,
 
     /// Mock Caddy Admin API (writes files locally without talking to Caddy)
-    #[arg(long, env = "CADDYDADDY_MOCK_CADDY", default_value_t = false)]
+    #[arg(long, global = true, env = "CADDYDADDY_MOCK_CADDY", default_value_t = false)]
     mock_caddy: bool,
 
     #[command(subcommand)]
@@ -261,4 +263,39 @@ fn spawn_update_notifier_loop(state: AppState) {
             tokio::time::sleep(Duration::from_secs(12 * 3600)).await;
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cli_accepts_global_flags_before_and_after_subcommand() {
+        let before = Cli::try_parse_from([
+            "caddydaddy",
+            "--data-dir",
+            "/tmp/d",
+            "serve",
+            "--listen",
+            "0.0.0.0:2020",
+        ])
+        .unwrap();
+        assert_eq!(before.data_dir, PathBuf::from("/tmp/d"));
+
+        let after = Cli::try_parse_from([
+            "caddydaddy",
+            "serve",
+            "--listen",
+            "0.0.0.0:2020",
+            "--data-dir",
+            "/tmp/d",
+            "--caddy-dir",
+            "/tmp/c",
+            "--github-repo",
+            "MGHaze/CaddyDaddy",
+        ])
+        .unwrap();
+        assert_eq!(after.data_dir, PathBuf::from("/tmp/d"));
+        assert_eq!(after.caddy_dir, PathBuf::from("/tmp/c"));
+    }
 }
