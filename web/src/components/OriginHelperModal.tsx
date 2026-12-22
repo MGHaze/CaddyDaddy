@@ -138,11 +138,17 @@ sudo ufw reload`;
         )}
 
         {tab === "nginx" && (
-          <CodeBlock title={t.realIpSnippetTitle} code={nginxSnippet} t={t} />
+          <div className="space-y-2.5">
+            <p className="text-[13px] text-[var(--text-muted)]">{t.nginxOriginNote}</p>
+            <CodeBlock title={t.realIpSnippetTitle} code={nginxSnippet} t={t} />
+          </div>
         )}
 
         {tab === "caddy" && (
-          <CodeBlock title={t.realIpSnippetTitle} code={caddySnippet} t={t} />
+          <div className="space-y-2.5">
+            <p className="text-[13px] text-[var(--text-muted)]">{t.caddyOriginNote}</p>
+            <CodeBlock title={t.realIpSnippetTitle} code={caddySnippet} t={t} />
+          </div>
         )}
 
         {tab === "ufw" && (

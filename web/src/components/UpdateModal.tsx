@@ -90,12 +90,14 @@ export function UpdateModal({
                   v{info.current_version}
                 </div>
               </div>
-              <div className="text-right">
-                <div className="text-[13px] text-[var(--text-muted)]">{t.latestVersion}</div>
-                <div className="font-mono-code font-semibold text-[var(--accent)]">
-                  {info.latest_version ? `v${info.latest_version}` : "-"}
+              {info.update_available && info.latest_version && (
+                <div className="text-right">
+                  <div className="text-[13px] text-[var(--text-muted)]">{t.latestVersion}</div>
+                  <div className="font-mono-code font-semibold text-[var(--accent)]">
+                    v{info.latest_version}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {!info.configured ? (
