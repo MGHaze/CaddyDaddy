@@ -38,12 +38,16 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+
       - name: Install zig & cargo-zigbuild
         uses: mlugg/setup-zig@v2
         with:
           version: 0.13.0
 
-      - run: cargo install cargo-zigbuild --locked
+      - uses: taiki-e/install-action@cargo-zigbuild
 
       - name: Build static binary
         run: cargo zigbuild --release --target ${{ matrix.target }}
