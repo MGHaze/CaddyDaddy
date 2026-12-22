@@ -1,4 +1,9 @@
-use axum::{extract::State, http::StatusCode, Json};
+use std::net::SocketAddr;
+use axum::{
+    extract::{ConnectInfo, State},
+    http::{HeaderMap, StatusCode},
+    Json,
+};
 use axum_extra::extract::{
     cookie::{Cookie, SameSite},
     CookieJar,
@@ -137,8 +142,31 @@ pub async fn setup(
     Ok((jar, Json(serde_json::json!({ "ok": true }))))
 }
 
+fn extract_client_ip(headers: &HeaderMap, addr: SocketAddr) -> String {
+    if let Some(real_ip) = headers
+        .get("x-real-ip")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        return real_ip.to_string();
+    }
+    if let Some(xff) = headers
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.split(',').next())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        return xff.to_string();
+    }
+    addr.ip().to_string()
+}
+
 pub async fn login(
     State(state): State<AppState>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     jar: CookieJar,
     Json(req): Json<LoginRequest>,
 ) -> Result<(CookieJar, Json<serde_json::Value>), ApiError> {
@@ -147,15 +175,25 @@ pub async fn login(
         return Err(ApiError::bad_request("complete initial setup first"));
     }
 
+    let client_ip = extract_client_ip(&headers, addr);
+    if let Some(remaining_secs) = state.login_limiter.check_blocked(&client_ip) {
+        let mins = remaining_secs.div_ceil(60);
+        return Err(ApiError::too_many_requests(format!(
+            "Too many failed attempts. Try again in {mins} min."
+        )));
+    }
+
     let stored_hash = state
         .store
         .get_setting("admin_password_hash")?
         .ok_or_else(|| ApiError::internal("admin password not configured"))?;
 
     if !verify_password(&req.password, &stored_hash) {
+        state.login_limiter.record_failure(&client_ip);
         return Err(ApiError::unauthorized("invalid password"));
     }
 
+    state.login_limiter.clear(&client_ip);
     let (raw, hashed) = generate_session_token()?;
     state.store.create_session(&hashed)?;
     let jar = jar.add(build_session_cookie(raw));

@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
+use crate::auth::LoginRateLimiter;
 use crate::caddy::CaddyManager;
 use crate::config::AppConfig;
 use crate::notify::MultiNotifier;
@@ -15,4 +16,5 @@ pub struct AppState {
     pub notifier: MultiNotifier,
     pub http_client: reqwest::Client,
     pub update_cache: Arc<RwLock<Option<CachedUpdate>>>,
+    pub login_limiter: LoginRateLimiter,
 }
