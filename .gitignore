@@ -1,0 +1,10 @@
+/target
+/data
+/web/node_modules
+/web/dist
+*.tsbuildinfo
+*.db
+*.db-wal
+*.db-shm
+.env
+.DS_Store

@@ -1,0 +1,397 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { AlertCircle, CheckCircle2, ChevronDown, Loader2, Trash2 } from "lucide-react";
+import { api, type DnsCheckResult, type Site, type SiteInput } from "../lib/api";
+import type { Dict } from "../lib/i18n";
+import { Sheet } from "./Sheet";
+
+interface SiteSheetProps {
+  site: Site | null;
+  t: Dict;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+export function SiteSheet({ site, t, onClose, onSaved }: SiteSheetProps) {
+  const [domain, setDomain] = useState(site?.domain ?? "");
+  const [upstream, setUpstream] = useState(site?.upstream ?? "");
+  const [scheme, setScheme] = useState<"http" | "https">(site?.upstream_scheme ?? "http");
+  const [skipTls, setSkipTls] = useState(site?.tls_insecure_skip_verify ?? false);
+  const [hostMode, setHostMode] = useState<"preserve" | "upstream">(
+    site?.pass_host_header ?? "preserve"
+  );
+  const [compression, setCompression] = useState(site?.enable_compression ?? true);
+  const [http3Mode, setHttp3Mode] = useState<"inherit" | "disable" | "enable">(
+    site?.disable_http3 === true ? "disable" : site?.disable_http3 === false ? "enable" : "inherit"
+  );
+  const [customDirectives, setCustomDirectives] = useState(site?.custom_directives ?? "");
+  const [showAdvanced, setShowAdvanced] = useState(
+    Boolean(
+      site &&
+        (site.tls_insecure_skip_verify ||
+          site.pass_host_header === "upstream" ||
+          site.disable_http3 !== null ||
+          site.custom_directives.trim() !== "")
+    )
+  );
+
+  const [dns, setDns] = useState<DnsCheckResult | null>(null);
+  const [dnsLoading, setDnsLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  // Debounced live DNS check
+  useEffect(() => {
+    const clean = domain
+      .trim()
+      .replace(/^https?:\/\//i, "")
+      .replace(/\/.*$/, "");
+    if (!clean || !clean.includes(".") || clean.length < 4) {
+      setDns(null);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setDnsLoading(true);
+      try {
+        const res = await api.dnsCheck(clean);
+        if (!cancelled) setDns(res);
+      } catch {
+        if (!cancelled) setDns(null);
+      } finally {
+        if (!cancelled) setDnsLoading(false);
+      }
+    }, 450);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [domain]);
+
+  const handleUpstreamChange = (val: string) => {
+    if (val.startsWith("https://")) {
+      setScheme("https");
+      setUpstream(val.slice(8));
+    } else if (val.startsWith("http://")) {
+      setScheme("http");
+      setUpstream(val.slice(7));
+    } else {
+      setUpstream(val);
+    }
+  };
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSaving(true);
+    const payload: SiteInput = {
+      domain: domain.trim(),
+      upstream: upstream.trim(),
+      enabled: site ? site.enabled : true,
+      upstream_scheme: scheme,
+      tls_insecure_skip_verify: scheme === "https" ? skipTls : false,
+      pass_host_header: hostMode,
+      disable_http3:
+        http3Mode === "inherit" ? null : http3Mode === "disable" ? true : false,
+      enable_compression: compression,
+      custom_directives: customDirectives,
+    };
+
+    try {
+      if (site) {
+        await api.updateSite(site.id, payload);
+      } else {
+        await api.createSite(payload);
+      }
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!site) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await api.deleteSite(site.id);
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Sheet title={site ? t.editSiteTitle : t.addSiteTitle} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <div>
+          <label className="block text-[13px] font-medium text-[var(--text)]">
+            {t.domainLabel}
+          </label>
+          <input
+            type="text"
+            required
+            autoFocus={!site}
+            value={domain}
+            onChange={(e) => setDomain(e.target.value)}
+            placeholder={t.domainPlaceholder}
+            className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 font-mono-code text-[15px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+          />
+
+          {/* Live DNS indicator */}
+          <div className="mt-1.5 min-h-[20px] text-[13px]">
+            {dnsLoading ? (
+              <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>{t.dnsChecking}</span>
+              </span>
+            ) : dns ? (
+              dns.status === "ok" ? (
+                <span className="inline-flex items-center gap-1.5 text-[var(--ok)]">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {t.dnsOk} ({dns.expected_ip})
+                  </span>
+                </span>
+              ) : dns.status === "mismatch" ? (
+                <span className="inline-flex items-center gap-1.5 text-[var(--warn)]">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {t.dnsMismatch}: {[...dns.a_records, ...dns.aaaa_records].join(", ")} (
+                    {dns.expected_ip})
+                  </span>
+                </span>
+              ) : dns.status === "unknown_vps_ip" ? (
+                <span className="text-[var(--text-muted)]">
+                  {t.dnsNeedIp} ({[...dns.a_records, ...dns.aaaa_records].join(", ")})
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-[var(--warn)]">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                  <span>{t.dnsMissing}</span>
+                </span>
+              )
+            ) : null}
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-[13px] font-medium text-[var(--text)]">
+            {t.upstreamLabel}
+          </label>
+          <div className="mt-1.5 flex gap-2">
+            <div className="inline-flex shrink-0 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg)] p-0.5">
+              {(["http", "https"] as const).map((proto) => (
+                <button
+                  key={proto}
+                  type="button"
+                  onClick={() => setScheme(proto)}
+                  className="btn-transition rounded-lg px-2.5 py-1.5 font-mono-code text-[13px] font-medium"
+                  style={
+                    scheme === proto
+                      ? { backgroundColor: "var(--accent)", color: "var(--accent-fg)" }
+                      : { color: "var(--text-muted)" }
+                  }
+                >
+                  {proto}
+                </button>
+              ))}
+            </div>
+            <input
+              type="text"
+              required
+              value={upstream}
+              onChange={(e) => handleUpstreamChange(e.target.value)}
+              placeholder={t.upstreamPlaceholder}
+              className="min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 font-mono-code text-[15px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+            />
+          </div>
+        </div>
+
+        {/* Quick Skip TLS toggle surfaced immediately when HTTPS is selected */}
+        {scheme === "https" && (
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
+            <input
+              type="checkbox"
+              checked={skipTls}
+              onChange={(e) => setSkipTls(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+            />
+            <div>
+              <div className="text-[14px] font-medium text-[var(--text)]">{t.skipTlsVerify}</div>
+              <div className="text-[13px] text-[var(--text-muted)]">{t.skipTlsVerifyHint}</div>
+            </div>
+          </label>
+        )}
+
+        {/* Progressive disclosure: Advanced section */}
+        <div className="border-t border-[var(--border)] pt-3">
+          <button
+            type="button"
+            onClick={() => setShowAdvanced((v) => !v)}
+            className="flex w-full items-center justify-between py-1 text-[14px] font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
+          >
+            <span>{t.advancedToggle}</span>
+            <ChevronDown
+              className={`h-4 w-4 transition-transform duration-150 ${
+                showAdvanced ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+
+          {showAdvanced && (
+            <div className="mt-3 space-y-4">
+              <div>
+                <label className="block text-[13px] font-medium text-[var(--text)]">
+                  {t.hostHeaderLabel}
+                </label>
+                <div className="mt-1.5 grid grid-cols-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-0.5">
+                  {(
+                    [
+                      ["preserve", t.hostPreserve],
+                      ["upstream", t.hostUpstream],
+                    ] as const
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setHostMode(val)}
+                      className="btn-transition rounded-lg px-2.5 py-1.5 text-[13px] font-medium"
+                      style={
+                        hostMode === val
+                          ? { backgroundColor: "var(--surface-subtle)", color: "var(--text)" }
+                          : { color: "var(--text-muted)" }
+                      }
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[13px] font-medium text-[var(--text)]">
+                  {t.http3SiteLabel}
+                </label>
+                <div className="mt-1.5 grid grid-cols-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-0.5">
+                  {(
+                    [
+                      ["inherit", t.http3Inherit],
+                      ["disable", t.http3Disable],
+                      ["enable", t.http3Enable],
+                    ] as const
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setHttp3Mode(val)}
+                      className="btn-transition rounded-lg px-2 py-1.5 text-[13px] font-medium"
+                      style={
+                        http3Mode === val
+                          ? { backgroundColor: "var(--surface-subtle)", color: "var(--text)" }
+                          : { color: "var(--text-muted)" }
+                      }
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={compression}
+                  onChange={(e) => setCompression(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+                />
+                <div>
+                  <div className="text-[14px] font-medium text-[var(--text)]">
+                    {t.compressionLabel}
+                  </div>
+                  <div className="text-[13px] text-[var(--text-muted)]">{t.compressionHint}</div>
+                </div>
+              </label>
+
+              <div>
+                <label className="block text-[13px] font-medium text-[var(--text)]">
+                  {t.customDirectivesLabel}
+                </label>
+                <textarea
+                  rows={3}
+                  value={customDirectives}
+                  onChange={(e) => setCustomDirectives(e.target.value)}
+                  placeholder={t.customDirectivesPlaceholder}
+                  className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-mono-code text-[13px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {error && (
+          <div className="rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3.5 py-2.5 text-[13px] text-[var(--danger)]">
+            {error}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-3 pt-2">
+          {site ? (
+            confirmDelete ? (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  disabled={saving}
+                  className="btn-transition rounded-xl bg-[var(--danger)] px-3 py-2 text-[13px] font-semibold text-white"
+                >
+                  {t.delete}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(false)}
+                  className="text-[13px] text-[var(--text-muted)] hover:text-[var(--text)]"
+                >
+                  {t.cancel}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="btn-transition inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-[var(--danger)] hover:bg-[var(--danger)]/10"
+              >
+                <Trash2 className="h-4 w-4" />
+                <span>{t.delete}</span>
+              </button>
+            )
+          ) : (
+            <div />
+          )}
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn-transition rounded-xl px-4 py-2 text-[14px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-subtle)]"
+            >
+              {t.cancel}
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-transition rounded-xl bg-[var(--accent)] px-5 py-2 text-[14px] font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-60"
+            >
+              {saving ? t.saving : t.save}
+            </button>
+          </div>
+        </div>
+      </form>
+    </Sheet>
+  );
+}

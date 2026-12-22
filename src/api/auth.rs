@@ -1,0 +1,175 @@
+use axum::{extract::State, http::StatusCode, Json};
+use axum_extra::extract::{
+    cookie::{Cookie, SameSite},
+    CookieJar,
+};
+use serde::{Deserialize, Serialize};
+
+use crate::api::ApiError;
+use crate::auth::{
+    generate_session_token, hash_password, hash_token, verify_password, SESSION_COOKIE_NAME,
+    SESSION_TTL_DAYS,
+};
+use crate::config::VERSION;
+use crate::monitor::dns::detect_public_ip;
+use crate::state::AppState;
+use crate::storage::sites;
+
+#[derive(Serialize)]
+pub struct AuthStatusResponse {
+    pub setup_completed: bool,
+    pub authenticated: bool,
+    pub version: &'static str,
+    pub detected_ip: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct SetupRequest {
+    pub password: String,
+    #[serde(default)]
+    pub panel_domain: String,
+    #[serde(default)]
+    pub vps_public_ip: String,
+    #[serde(default)]
+    pub global_disable_http3: bool,
+}
+
+#[derive(Deserialize)]
+pub struct LoginRequest {
+    pub password: String,
+}
+
+fn build_session_cookie(raw_token: String) -> Cookie<'static> {
+    Cookie::build((SESSION_COOKIE_NAME, raw_token))
+        .path("/")
+        .http_only(true)
+        .same_site(SameSite::Lax)
+        .max_age(time::Duration::days(SESSION_TTL_DAYS))
+        .build()
+}
+
+pub async fn status(
+    State(state): State<AppState>,
+    jar: CookieJar,
+) -> Result<Json<AuthStatusResponse>, ApiError> {
+    let settings = state.store.load_settings()?;
+    let authenticated = if let Some(c) = jar.get(SESSION_COOKIE_NAME) {
+        state.store.verify_session(&hash_token(c.value()))?
+    } else {
+        false
+    };
+
+    let detected_ip = if !settings.setup_completed {
+        if !settings.vps_public_ip.is_empty() {
+            Some(settings.vps_public_ip)
+        } else {
+            detect_public_ip(&state.http_client).await
+        }
+    } else {
+        None
+    };
+
+    Ok(Json(AuthStatusResponse {
+        setup_completed: settings.setup_completed,
+        authenticated,
+        version: VERSION,
+        detected_ip,
+    }))
+}
+
+pub async fn setup(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    Json(req): Json<SetupRequest>,
+) -> Result<(CookieJar, Json<serde_json::Value>), ApiError> {
+    let settings = state.store.load_settings()?;
+    if settings.setup_completed {
+        return Err(ApiError::bad_request("setup is already completed"));
+    }
+
+    if req.password.len() < 6 {
+        return Err(ApiError::bad_request(
+            "password must be at least 6 characters",
+        ));
+    }
+
+    let panel_domain = req
+        .panel_domain
+        .trim()
+        .trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .trim_end_matches('/')
+        .to_lowercase();
+
+    let ip = if !req.vps_public_ip.trim().is_empty() {
+        req.vps_public_ip.trim().to_string()
+    } else {
+        detect_public_ip(&state.http_client)
+            .await
+            .unwrap_or_default()
+    };
+
+    let pw_hash = hash_password(&req.password)?;
+    state.store.set_setting("admin_password_hash", &pw_hash)?;
+    state.store.set_setting("vps_public_ip", &ip)?;
+    state.store.set_setting("panel_domain", &panel_domain)?;
+    state.store.set_setting(
+        "global_disable_http3",
+        if req.global_disable_http3 {
+            "true"
+        } else {
+            "false"
+        },
+    )?;
+    state.store.set_setting("setup_completed", "true")?;
+
+    // Sync Caddy (best-effort if panel_domain was set; report error if invalid)
+    let updated_settings = state.store.load_settings()?;
+    let all_sites = state.store.with_conn(sites::list_sites)?;
+    if let Err(e) = state.caddy.sync(&all_sites, &updated_settings).await {
+        tracing::warn!("initial caddy sync warning: {e}");
+    }
+
+    let (raw, hashed) = generate_session_token()?;
+    state.store.create_session(&hashed)?;
+    let jar = jar.add(build_session_cookie(raw));
+
+    Ok((jar, Json(serde_json::json!({ "ok": true }))))
+}
+
+pub async fn login(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    Json(req): Json<LoginRequest>,
+) -> Result<(CookieJar, Json<serde_json::Value>), ApiError> {
+    let settings = state.store.load_settings()?;
+    if !settings.setup_completed {
+        return Err(ApiError::bad_request("complete initial setup first"));
+    }
+
+    let stored_hash = state
+        .store
+        .get_setting("admin_password_hash")?
+        .ok_or_else(|| ApiError::internal("admin password not configured"))?;
+
+    if !verify_password(&req.password, &stored_hash) {
+        return Err(ApiError::unauthorized("invalid password"));
+    }
+
+    let (raw, hashed) = generate_session_token()?;
+    state.store.create_session(&hashed)?;
+    let jar = jar.add(build_session_cookie(raw));
+
+    Ok((jar, Json(serde_json::json!({ "ok": true }))))
+}
+
+pub async fn logout(
+    State(state): State<AppState>,
+    jar: CookieJar,
+) -> Result<(CookieJar, StatusCode), ApiError> {
+    if let Some(c) = jar.get(SESSION_COOKIE_NAME) {
+        let _ = state.store.delete_session(&hash_token(c.value()));
+    }
+    let jar = jar.remove(Cookie::from(SESSION_COOKIE_NAME));
+    Ok((jar, StatusCode::NO_CONTENT))
+}
