@@ -41,6 +41,7 @@ pub fn render_site_block(site: &Site, global_disable_http3: bool) -> String {
     };
 
     let needs_host_override = site.pass_host_header == "upstream";
+    let needs_tls_sni = site.upstream_scheme == "https" && !needs_host_override;
     let needs_tls_insecure = site.upstream_scheme == "https" && site.tls_insecure_skip_verify;
 
     lines.push(format!("    reverse_proxy {upstream_target} {{"));
@@ -49,9 +50,14 @@ pub fn render_site_block(site: &Site, global_disable_http3: bool) -> String {
     if needs_host_override {
         lines.push("        header_up Host {upstream_hostport}".to_string());
     }
-    if needs_tls_insecure {
+    if needs_tls_sni || needs_tls_insecure {
         lines.push("        transport http {".to_string());
-        lines.push("            tls_insecure_skip_verify".to_string());
+        if needs_tls_sni {
+            lines.push(format!("            tls_server_name {}", site.domain));
+        }
+        if needs_tls_insecure {
+            lines.push("            tls_insecure_skip_verify".to_string());
+        }
         lines.push("        }".to_string());
     }
     lines.push("    }".to_string());
@@ -174,6 +180,7 @@ mod tests {
         assert!(block.contains("reverse_proxy https://10.0.0.5:443 {"));
         assert!(block.contains("header_up X-Real-Ip {remote_host}"));
         assert!(block.contains("header_up X-Http-Version {http.request.proto}"));
+        assert!(block.contains("tls_server_name app.example.com"));
         assert!(block.contains("tls_insecure_skip_verify"));
         assert!(block.contains("header X-Proxy CaddyDaddy"));
     }

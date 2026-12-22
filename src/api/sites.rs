@@ -24,6 +24,25 @@ pub async fn list(
     Ok(Json(list))
 }
 
+fn spawn_delayed_site_check(state: AppState, site: Site) {
+    tokio::spawn(async move {
+        // Brief pause so Caddy finishes reloading/cert check first
+        tokio::time::sleep(std::time::Duration::from_millis(1200)).await;
+        let strict = Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(std::time::Duration::from_secs(10))
+            .build();
+        let insecure = Client::builder()
+            .danger_accept_invalid_certs(true)
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(std::time::Duration::from_secs(10))
+            .build();
+        if let (Ok(s), Ok(i)) = (strict, insecure) {
+            check_single_site(&state, &s, &i, &site, true).await;
+        }
+    });
+}
+
 pub async fn create(
     _auth: AuthSession,
     State(state): State<AppState>,
@@ -42,24 +61,8 @@ pub async fn create(
         return Err(ApiError::bad_request(err.to_string()));
     }
 
-    // Trigger immediate async check for the newly added site
     if created.enabled {
-        let st = state.clone();
-        let site_clone = created.clone();
-        tokio::spawn(async move {
-            let strict = Client::builder()
-                .redirect(reqwest::redirect::Policy::none())
-                .timeout(std::time::Duration::from_secs(10))
-                .build();
-            let insecure = Client::builder()
-                .danger_accept_invalid_certs(true)
-                .redirect(reqwest::redirect::Policy::none())
-                .timeout(std::time::Duration::from_secs(10))
-                .build();
-            if let (Ok(s), Ok(i)) = (strict, insecure) {
-                check_single_site(&st, &s, &i, &site_clone, true).await;
-            }
-        });
+        spawn_delayed_site_check(state, created.clone());
     }
 
     Ok((StatusCode::CREATED, Json(created)))
@@ -100,6 +103,10 @@ pub async fn update(
         return Err(ApiError::bad_request(err.to_string()));
     }
 
+    if updated.enabled {
+        spawn_delayed_site_check(state, updated.clone());
+    }
+
     Ok(Json(updated))
 }
 
@@ -125,6 +132,10 @@ pub async fn toggle(
             .store
             .with_conn(|c| sites::set_site_enabled(c, &id, previous.enabled));
         return Err(ApiError::bad_request(err.to_string()));
+    }
+
+    if updated.enabled {
+        spawn_delayed_site_check(state, updated.clone());
     }
 
     Ok(Json(updated))

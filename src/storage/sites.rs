@@ -38,7 +38,7 @@ pub struct SiteInput {
     pub enabled: bool,
     #[serde(default = "default_http")]
     pub upstream_scheme: String,
-    #[serde(default)]
+    #[serde(default = "default_true")]
     pub tls_insecure_skip_verify: bool,
     #[serde(default = "default_preserve")]
     pub pass_host_header: String,

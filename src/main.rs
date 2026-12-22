@@ -8,6 +8,7 @@ mod state;
 mod storage;
 mod updater;
 
+use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,7 +16,7 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use tokio::sync::RwLock;
-use tracing::info;
+use tracing::{info, warn};
 
 use crate::caddy::CaddyManager;
 use crate::config::{AppConfig, DEFAULT_GITHUB_REPO, VERSION};
@@ -204,7 +205,20 @@ async fn run_server(cli: Cli, listen_addr: String) -> Result<()> {
         notifier,
         http_client,
         update_cache: Arc::new(RwLock::new(None)),
+        login_limiter: auth::LoginRateLimiter::default(),
     };
+
+    // Re-sync Caddyfile on startup so binary updates immediately apply improved directives (e.g. SNI)
+    if let Ok(settings) = state.store.load_settings() {
+        if settings.setup_completed {
+            if let Ok(all_sites) = state.store.with_conn(storage::sites::list_sites) {
+                match state.caddy.sync(&all_sites, &settings).await {
+                    Ok(_) => info!("Synced Caddyfile on startup ({} site(s))", all_sites.len()),
+                    Err(e) => warn!("Startup Caddy sync skipped: {e}"),
+                }
+            }
+        }
+    }
 
     // Spawn background monitor & update checker
     monitor::spawn_monitor_loop(state.clone());
@@ -219,7 +233,11 @@ async fn run_server(cli: Cli, listen_addr: String) -> Result<()> {
         "CaddyDaddy v{VERSION} listening on http://{listen_addr} (mock_caddy={})",
         config.mock_caddy
     );
-    axum::serve(listener, app).await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await?;
     Ok(())
 }
 
