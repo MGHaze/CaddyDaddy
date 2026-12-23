@@ -113,7 +113,6 @@
 .privacy-blur {
   filter: blur(7px);
   user-select: none;
-  pointer-events: none;
 }
 
 /* Logo micro-animation: stepped CD chain links align horizontally on hover */

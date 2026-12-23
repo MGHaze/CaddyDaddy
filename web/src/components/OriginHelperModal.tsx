@@ -2,7 +2,6 @@ import { useState } from "react";
 import { AlertTriangle, Check, Copy } from "lucide-react";
 import { copyText } from "@/lib/clipboard";
 import type { Dict } from "@/lib/i18n";
-import { DEMO_IP } from "@/lib/privacy";
 import { PrivacyValue } from "./PrivacyValue";
 import { Sheet } from "./Sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
@@ -14,14 +13,26 @@ interface OriginHelperModalProps {
   onClose: () => void;
 }
 
-function renderLineWithBlur(line: string, blurToken?: string) {
+function renderLineWithBlur(
+  line: string,
+  blurToken?: string,
+  privacyMode?: boolean,
+  revealTitle?: string
+) {
   if (!line) return " ";
-  if (!blurToken || !line.includes(blurToken)) return line;
+  if (!blurToken || !privacyMode || !line.includes(blurToken)) return line;
   const parts = line.split(blurToken);
   return parts.map((part, i) => (
     <span key={i}>
       {part}
-      {i < parts.length - 1 && <span className="privacy-blur">{blurToken}</span>}
+      {i < parts.length - 1 && (
+        <PrivacyValue
+          value={blurToken}
+          blurred={privacyMode}
+          revealTitle={revealTitle}
+          className="text-[13px] leading-5"
+        />
+      )}
     </span>
   ));
 }
@@ -30,11 +41,13 @@ function CodeBlock({
   title,
   code,
   blurToken,
+  privacyMode,
   t,
 }: {
   title: string;
   code: string;
   blurToken?: string;
+  privacyMode: boolean;
   t: Dict;
 }) {
   const [copied, setCopied] = useState(false);
@@ -76,7 +89,7 @@ function CodeBlock({
             key={idx}
             className={line.trim().startsWith("#") ? "text-muted-foreground" : "text-foreground"}
           >
-            {renderLineWithBlur(line, blurToken)}
+            {renderLineWithBlur(line, blurToken, privacyMode, t.privacyRevealHint)}
           </div>
         ))}
       </pre>
@@ -85,8 +98,8 @@ function CodeBlock({
 }
 
 export function OriginHelperModal({ vpsIp, privacyMode, t, onClose }: OriginHelperModalProps) {
-  const ip = privacyMode ? DEMO_IP : vpsIp.trim() || "YOUR_PROXY_IP";
-  const blurToken = privacyMode ? ip : undefined;
+  const ip = vpsIp.trim() || "YOUR_PROXY_IP";
+  const blurToken = vpsIp.trim() ? ip : undefined;
 
   const nginxSnippet = `# Trust proxy IP
 set_real_ip_from ${ip};
@@ -132,7 +145,8 @@ sudo ufw reload`;
                 {t.moveStep3Prefix}{" "}
                 <PrivacyValue
                   value={ip}
-                  blurred={privacyMode}
+                  blurred={privacyMode && Boolean(vpsIp.trim())}
+                  revealTitle={t.privacyRevealHint}
                   className="text-[13px] text-foreground"
                 />
               </span>
@@ -149,7 +163,13 @@ sudo ufw reload`;
           </TabsList>
 
           <TabsContent value="fastpanel" className="flex flex-col gap-4">
-            <CodeBlock title={t.realIpSnippetTitle} code={nginxSnippet} blurToken={blurToken} t={t} />
+            <CodeBlock
+              title={t.realIpSnippetTitle}
+              code={nginxSnippet}
+              blurToken={blurToken}
+              privacyMode={privacyMode}
+              t={t}
+            />
 
             <ul className="flex flex-col gap-1 pl-1 text-sm leading-[21px] text-muted-foreground">
               <li className="flex items-start gap-2.5">
@@ -174,12 +194,24 @@ sudo ufw reload`;
 
           <TabsContent value="nginx" className="flex flex-col gap-3">
             <p className="text-sm leading-[21px] text-muted-foreground">{t.nginxOriginNote}</p>
-            <CodeBlock title={t.realIpSnippetTitle} code={nginxSnippet} blurToken={blurToken} t={t} />
+            <CodeBlock
+              title={t.realIpSnippetTitle}
+              code={nginxSnippet}
+              blurToken={blurToken}
+              privacyMode={privacyMode}
+              t={t}
+            />
           </TabsContent>
 
           <TabsContent value="caddy" className="flex flex-col gap-3">
             <p className="text-sm leading-[21px] text-muted-foreground">{t.caddyOriginNote}</p>
-            <CodeBlock title={t.realIpSnippetTitle} code={caddySnippet} blurToken={blurToken} t={t} />
+            <CodeBlock
+              title={t.realIpSnippetTitle}
+              code={caddySnippet}
+              blurToken={blurToken}
+              privacyMode={privacyMode}
+              t={t}
+            />
           </TabsContent>
 
           <TabsContent value="ufw" className="flex flex-col gap-4">
@@ -187,7 +219,13 @@ sudo ufw reload`;
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{t.ufwWarning}</span>
             </div>
-            <CodeBlock title={t.ufwSnippetTitle} code={ufwSnippet} blurToken={blurToken} t={t} />
+            <CodeBlock
+              title={t.ufwSnippetTitle}
+              code={ufwSnippet}
+              blurToken={blurToken}
+              privacyMode={privacyMode}
+              t={t}
+            />
           </TabsContent>
         </Tabs>
       </div>

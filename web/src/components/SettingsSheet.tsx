@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, FileCode2, RefreshCw } from "lucide-react";
 import { api, type Site, type SystemStatus } from "@/lib/api";
 import type { Dict } from "@/lib/i18n";
 import { maskCaddyfile } from "@/lib/privacy";
 import { cn } from "@/lib/utils";
+import { PrivacyInput } from "./PrivacyValue";
 import { Sheet } from "./Sheet";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
@@ -59,6 +60,11 @@ export function SettingsSheet({
   const [newPassword, setNewPassword] = useState("");
 
   const [caddyfile, setCaddyfile] = useState<string | null>(null);
+  const [revealCaddyfile, setRevealCaddyfile] = useState(false);
+
+  useEffect(() => {
+    if (!privacyMode) setRevealCaddyfile(false);
+  }, [privacyMode]);
   const [detecting, setDetecting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -140,13 +146,15 @@ export function SettingsSheet({
         <div className="flex flex-col gap-1.5">
           <label className="text-sm font-medium text-foreground">{t.vpsIpLabel}</label>
           <div className="flex items-center gap-2">
-            <Input
+            <PrivacyInput
               type="text"
               value={vpsIp}
-              readOnly={blurIp}
+              blurred={blurIp}
+              revealTitle={t.privacyRevealHint}
+              hideTitle={t.hidePassword}
               onChange={(e) => setVpsIp(e.target.value)}
               placeholder="203.0.113.10"
-              className={cn("font-mono-code", blurIp && "privacy-blur")}
+              className="font-mono-code"
             />
             <Button
               variant="secondary"
@@ -161,13 +169,15 @@ export function SettingsSheet({
 
         <div className="flex flex-col gap-1.5">
           <label className="text-sm font-medium text-foreground">{t.panelDomainLabel}</label>
-          <Input
+          <PrivacyInput
             type="text"
             value={panelDomain}
-            readOnly={blurDomain}
+            blurred={blurDomain}
+            revealTitle={t.privacyRevealHint}
+            hideTitle={t.hidePassword}
             onChange={(e) => setPanelDomain(e.target.value)}
             placeholder={t.panelDomainPlaceholder}
-            className={cn("font-mono-code", blurDomain && "privacy-blur")}
+            className="font-mono-code"
           />
           <p className="text-[13px] text-muted-foreground">{t.panelDomainHint}</p>
         </div>
@@ -258,9 +268,16 @@ export function SettingsSheet({
         </div>
 
         {caddyfile !== null && (
-          <pre className="max-h-56 overflow-auto rounded-xl border border-border bg-background p-3.5 font-mono-code text-[12px] leading-relaxed text-foreground">
+          <pre
+            onClick={privacyMode ? () => setRevealCaddyfile((v) => !v) : undefined}
+            title={privacyMode ? t.privacyRevealHint : undefined}
+            className={cn(
+              "max-h-56 overflow-auto rounded-xl border border-border bg-background p-3.5 font-mono-code text-[12px] leading-relaxed text-foreground",
+              privacyMode && "cursor-pointer"
+            )}
+          >
             <code>
-              {privacyMode
+              {privacyMode && !revealCaddyfile
                 ? renderBlurredCaddyfile(
                     maskCaddyfile(
                       caddyfile,

@@ -4,12 +4,10 @@ import { api, type DnsCheckResult, type Site, type SiteInput } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import type { Dict } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { PrivacyValue } from "./PrivacyValue";
+import { PrivacyInput, PrivacyTextarea, PrivacyValue } from "./PrivacyValue";
 import { Sheet } from "./Sheet";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
-import { Input } from "./ui/input";
-import { Textarea } from "./ui/textarea";
 
 interface SiteSheetProps {
   site: Site | null;
@@ -185,15 +183,17 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
         <div className="flex flex-col gap-2.5">
           <div className="flex flex-col gap-1.5">
             <label className="text-sm font-medium text-foreground">{t.domainLabel}</label>
-            <Input
+            <PrivacyInput
               type="text"
               required
               autoFocus={!site}
               value={domain}
-              readOnly={blurExisting}
+              blurred={blurExisting}
+              revealTitle={t.privacyRevealHint}
+              hideTitle={t.hidePassword}
               onChange={(e) => setDomain(e.target.value)}
               placeholder={t.domainPlaceholder}
-              className={cn("font-mono-code", blurExisting && "privacy-blur")}
+              className="font-mono-code"
             />
           </div>
 
@@ -211,7 +211,12 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                     <span>
                       {t.dnsOk} (
-                      <PrivacyValue value={dns.expected_ip} blurred={privacyMode} />)
+                      <PrivacyValue
+                        value={dns.expected_ip}
+                        blurred={privacyMode}
+                        revealTitle={t.privacyRevealHint}
+                      />
+                      )
                     </span>
                   </span>
                 ) : dns.status === "mismatch" || dns.status === "missing" ? (
@@ -221,24 +226,36 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
                       {dns.status === "missing" ? t.dnsMissing : t.dnsFixAction}
                     </span>
                     {dns.expected_ip && (
-                      <button
-                        type="button"
-                        onClick={() => handleCopyExpectedIp(dns.expected_ip)}
-                        title={t.copy}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm border border-warning/35 bg-warning/14 px-2 py-[3px] font-mono-code text-[13px] text-foreground transition-colors hover:border-warning"
-                      >
-                        <PrivacyValue value={dns.expected_ip} blurred={privacyMode} />
-                        {copiedIp ? (
-                          <Check className="h-3 w-3 text-success" />
-                        ) : (
-                          <Copy className="h-3 w-3 text-muted-foreground" />
-                        )}
-                      </button>
+                      <span className="inline-flex items-center gap-1 rounded-sm border border-warning/35 bg-warning/14 py-[2px] pr-1 pl-2 font-mono-code text-[13px] text-foreground">
+                        <PrivacyValue
+                          value={dns.expected_ip}
+                          blurred={privacyMode}
+                          revealTitle={t.privacyRevealHint}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleCopyExpectedIp(dns.expected_ip)}
+                          title={t.copy}
+                          aria-label={t.copy}
+                          className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-xs text-muted-foreground transition-colors hover:bg-warning/20 hover:text-foreground"
+                        >
+                          {copiedIp ? (
+                            <Check className="h-3 w-3 text-success" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                        </button>
+                      </span>
                     )}
                     {currentRecords && (
                       <span className="text-[13px] text-muted-foreground">
                         ({t.dnsCurrentPrefix}:{" "}
-                        <PrivacyValue value={currentRecords} blurred={privacyMode} />)
+                        <PrivacyValue
+                          value={currentRecords}
+                          blurred={privacyMode}
+                          revealTitle={t.privacyRevealHint}
+                        />
+                        )
                       </span>
                     )}
                   </div>
@@ -248,7 +265,11 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
                     {currentRecords ? (
                       <>
                         {" ("}
-                        <PrivacyValue value={currentRecords} blurred={privacyMode} />
+                        <PrivacyValue
+                          value={currentRecords}
+                          blurred={privacyMode}
+                          revealTitle={t.privacyRevealHint}
+                        />
                         {")"}
                       </>
                     ) : null}
@@ -279,14 +300,16 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
                 </button>
               ))}
             </div>
-            <Input
+            <PrivacyInput
               type="text"
               required
               value={upstream}
-              readOnly={blurExisting}
+              blurred={blurExisting}
+              revealTitle={t.privacyRevealHint}
+              hideTitle={t.hidePassword}
               onChange={(e) => handleUpstreamChange(e.target.value)}
               placeholder={t.upstreamPlaceholder}
-              className={cn("font-mono-code", blurExisting && "privacy-blur")}
+              className="font-mono-code"
             />
           </div>
         </div>
@@ -427,16 +450,15 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
                 <label className="text-sm font-medium text-foreground">
                   {t.customDirectivesLabel}
                 </label>
-                <Textarea
+                <PrivacyTextarea
                   rows={3}
                   value={customDirectives}
-                  readOnly={blurExisting && Boolean(customDirectives)}
+                  blurred={blurExisting && Boolean(customDirectives)}
+                  revealTitle={t.privacyRevealHint}
+                  hideTitle={t.hidePassword}
                   onChange={(e) => setCustomDirectives(e.target.value)}
                   placeholder={t.customDirectivesPlaceholder}
-                  className={cn(
-                    "font-mono-code text-[13px]",
-                    blurExisting && Boolean(customDirectives) && "privacy-blur"
-                  )}
+                  className="font-mono-code text-[13px]"
                 />
               </div>
             </div>
@@ -445,7 +467,13 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
 
         {error && (
           <div className="rounded-xl bg-destructive/12 px-3.5 py-2.5 text-[13px] text-destructive">
-            <span className={cn(privacyMode && "privacy-blur")}>{error}</span>
+            <PrivacyValue
+              value={error}
+              blurred={privacyMode}
+              revealTitle={t.privacyRevealHint}
+              className="font-sans"
+              valueClassName="whitespace-normal break-words"
+            />
           </div>
         )}
 

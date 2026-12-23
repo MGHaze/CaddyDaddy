@@ -2,13 +2,11 @@ import { useState, type FormEvent } from "react";
 import { CheckCircle2, Loader2, Send, Unlink } from "lucide-react";
 import { api, type PublicSettings } from "@/lib/api";
 import type { Dict } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
-import { PrivacyValue } from "./PrivacyValue";
+import { PrivacyInput, PrivacyValue } from "./PrivacyValue";
 import { Sheet } from "./Sheet";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
-import { Input } from "./ui/input";
 import { PasswordInput } from "./ui/password-input";
 
 interface TelegramSheetProps {
@@ -233,13 +231,15 @@ export function TelegramSheet({
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-sm font-medium text-foreground">{t.tgChatIdLabel}</label>
-                <Input
+                <PrivacyInput
                   type="text"
                   value={chatId}
-                  readOnly={blurChatId}
+                  blurred={blurChatId}
+                  revealTitle={t.privacyRevealHint}
+                  hideTitle={t.hidePassword}
                   onChange={(e) => setChatId(e.target.value)}
                   placeholder="123456789"
-                  className={cn("font-mono-code", blurChatId && "privacy-blur")}
+                  className="font-mono-code"
                 />
               </div>
             </div>
@@ -271,9 +271,13 @@ export function TelegramSheet({
         {notice && (
           <div className="flex items-center gap-2 rounded-xl bg-primary/12 px-3.5 py-2.5 text-[13px] text-success">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span className={cn(privacyMode && notice !== t.tgTestSent && "privacy-blur")}>
-              {notice}
-            </span>
+            <PrivacyValue
+              value={notice}
+              blurred={privacyMode && notice !== t.tgTestSent}
+              revealTitle={t.privacyRevealHint}
+              className="font-sans"
+              valueClassName="whitespace-normal break-words"
+            />
           </div>
         )}
 

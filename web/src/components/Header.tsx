@@ -95,11 +95,9 @@ export function Header({
           </div>
 
           {ip ? (
-            <button
-              type="button"
-              onClick={copyIp}
-              title={system?.caddy.error ?? `${caddyLabel} · ${t.copy}`}
-              className="hidden h-8 shrink-0 cursor-pointer items-center gap-2 rounded-lg bg-input pr-2.5 pl-[11px] text-[13px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:inline-flex"
+            <div
+              title={system?.caddy.error ?? caddyLabel}
+              className="hidden h-8 shrink-0 items-center gap-2 rounded-lg bg-input pr-1 pl-[11px] text-[13px] text-muted-foreground sm:inline-flex"
             >
               <span
                 className={cn(
@@ -110,14 +108,23 @@ export function Header({
               <PrivacyValue
                 value={ip}
                 blurred={privacyMode}
+                revealTitle={t.privacyRevealHint}
                 className="text-[13px] leading-[14px] pt-[1.5px]"
               />
-              {copiedIp ? (
-                <Check className="h-[13px] w-[13px] shrink-0 text-success" />
-              ) : (
-                <Copy className="h-[13px] w-[13px] shrink-0" />
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={copyIp}
+                title={t.copy}
+                aria-label={t.copy}
+                className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              >
+                {copiedIp ? (
+                  <Check className="h-[13px] w-[13px] shrink-0 text-success" />
+                ) : (
+                  <Copy className="h-[13px] w-[13px] shrink-0" />
+                )}
+              </button>
+            </div>
           ) : (
             <span
               title={system?.caddy.error ?? caddyLabel}
@@ -266,22 +273,27 @@ export function Header({
           <span>{caddyLabel}</span>
         </span>
         {ip && (
-          <button
-            type="button"
-            onClick={copyIp}
-            className="inline-flex cursor-pointer items-center gap-1.5 text-muted-foreground hover:text-foreground"
-          >
+          <div className="inline-flex items-center gap-1.5 text-muted-foreground">
             <PrivacyValue
               value={ip}
               blurred={privacyMode}
+              revealTitle={t.privacyRevealHint}
               className="text-[13px] leading-[14px] pt-[1.5px]"
             />
-            {copiedIp ? (
-              <Check className="h-[13px] w-[13px] text-success" />
-            ) : (
-              <Copy className="h-[13px] w-[13px]" />
-            )}
-          </button>
+            <button
+              type="button"
+              onClick={copyIp}
+              title={t.copy}
+              aria-label={t.copy}
+              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+            >
+              {copiedIp ? (
+                <Check className="h-[13px] w-[13px] text-success" />
+              ) : (
+                <Copy className="h-[13px] w-[13px]" />
+              )}
+            </button>
+          </div>
         )}
       </div>
     </header>
