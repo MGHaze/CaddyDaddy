@@ -1,21 +1,26 @@
-<img src="assets/icon.svg" width="64" height="64" alt="CaddyDaddy logo">
+<p align="left">
+  <img src="assets/icon.svg" width="56" height="56" alt="CaddyDaddy logo">
+</p>
 
 # CaddyDaddy
 
-Minimalist, single-binary, mobile-first web panel for **Caddy** reverse proxy. Built in Rust with an embedded React + Tailwind UI (~10 MB RAM, zero Docker, zero Node.js on your server).
+Minimalist, single-binary, mobile-first web panel for **Caddy** reverse proxy.  
+Written in Rust with an embedded React UI (~10 MB RAM, no Docker, no Node.js on your server).
 
-## Why CaddyDaddy
+[English](#features) · [Русский](#русский) · [Development & CLI](docs/DEVELOPMENT.md)
 
-* **No Docker, no bloat:** one static Rust binary alongside standard system `caddy`.
-* **Safe by design:** `caddy` runs as an isolated systemd service — restarting or updating CaddyDaddy never drops your websites.
-* **Phone-friendly single-screen UI:** add a domain + origin IP in 10 seconds with live DNS verification before Caddy issues HTTPS.
-* **Built for real proxy setups:**
-  * Global or per-site **Disable HTTP/3 (QUIC)** toggle (plus `header -Alt-Svc`).
-  * HTTPS origins with **Skip TLS verify** and **Host header** control.
-  * Built-in **Origin Setup Helper** with auto-filled proxy IP snippets for **FASTPANEL**, **Nginx** (`set_real_ip_from`), **Caddy**, and **UFW**.
-  * **Telegram alerts** using your own `@BotFather` bot with automatic `/start` Chat ID pairing (upstream down/recovered with downtime duration, SSL expiry warnings).
-  * **Built-in updater with changelog:** checks GitHub Releases, displays release notes in the UI, verifies SHA256, and updates itself without touching Caddy.
-  * Bilingual interface (**RU / EN**) with light and dark themes.
+<p align="center">
+  <img src="assets/screenshot-main.png" alt="CaddyDaddy main dashboard" width="100%">
+</p>
+
+<details>
+<summary>More screenshots (Origin guide &amp; mobile UI)</summary>
+<br>
+<p align="center">
+  <img src="assets/screenshot-guide.png" alt="CaddyDaddy Origin setup guide" width="66%">
+  <img src="assets/screenshot-mobile.png" alt="CaddyDaddy mobile UI" width="31%">
+</p>
+</details>
 
 ## Quick Install (Linux VPS)
 
@@ -25,38 +30,39 @@ curl -fsSL https://raw.githubusercontent.com/MGHaze/CaddyDaddy/main/scripts/inst
 
 *(Logged in as `root` on minimal Debian without `sudo`? Omit `sudo` and pipe directly to `| bash`.)*
 
-## Local Development
+The installer sets up official `caddy` (if missing), downloads the static `caddydaddy` binary, verifies SHA256, and starts the `systemd` service on port `2020`. In the first-run wizard you can bind a domain to the panel itself for automatic HTTPS.
 
-```bash
-# 1. Build frontend
-cd web && npm install && npm run build && cd ..
+## Features
 
-# 2. Run CaddyDaddy in mock Caddy mode (no root or live Caddy needed)
-cargo run -- --data-dir ./data --caddy-dir ./data/caddy --mock-caddy serve --listen 127.0.0.1:2020
-```
+* **Single binary, no Docker:** runs alongside standard system `caddy` (~10–15 MB RAM). Restarting or updating CaddyDaddy never interrupts proxied sites.
+* **Phone-friendly single-screen UI:** add, edit, or pause domains in seconds with live DNS checks, light/dark themes, and **EN / RU** interface.
+* **Built for real proxy setups:**
+  * Automatic HTTPS via Caddy + optional `www` → root domain redirect.
+  * HTTPS IP origins out of the box (preserves `Host` and TLS `SNI`, optional strict origin SSL check).
+  * Forwards `X-Real-Ip` and `X-Http-Version` (ready for Anubis and anti-bot proxies) + `zstd`/`gzip` edge compression.
+  * Global or per-site **Disable HTTP/3 (QUIC)** toggle.
+  * Built-in **Origin Guide** with auto-filled proxy IP snippets for **FASTPANEL**, **Nginx**, **Caddy**, and **UFW**.
+* **Monitoring & Telegram alerts:** checks upstream availability and SSL expiry, sends alerts through your own `@BotFather` bot (automatic `/start` Chat ID pairing, no third-party relay).
+* **Privacy mode:** one toggle blurs domains, IPs, Chat ID, and `Caddyfile` previews for safe screenshots and streams.
+* **1-click updates:** checks GitHub Releases, displays the changelog in the UI, verifies SHA256, and updates itself without touching Caddy.
+* **Non-destructive config:** put manual rules in `/etc/caddydaddy/custom.caddy` — CaddyDaddy never overwrites it.
 
-Open `http://127.0.0.1:2020` in your browser.
+---
 
-## Releasing a New Version (with Changelog)
+## Русский
 
-Use Conventional Commits (`feat:`, `fix:`, `perf:`, `docs:`), then push a version tag:
+**CaddyDaddy** — минималистичная веб-панель для обратного прокси **Caddy** без Docker. Один статический бинарник на Rust (~10 МБ RAM), удобный одноэкранный интерфейс для телефона и ПК (RU / EN, светлая и тёмная темы).
 
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
+* **Изоляция трафика:** `caddy` работает отдельным сервисом — обновление или рестарт панели не роняет сайты.
+* **Готово к бою:** автовыпуск SSL, живая проверка DNS, проброс `Host` / `SNI` / `X-Real-Ip` / `X-Http-Version`, отключение HTTP/3 (QUIC), редирект с `www`, шпаргалка настройки Origin (FASTPANEL, Nginx, Caddy, UFW).
+* **Мониторинг и Telegram:** проверка апстримов и срока SSL с алертами в вашего личного бота (`@BotFather` + `/start`).
+* **Режим приватности и автообновления:** скрытие IP/доменов для скриншотов и стримов + обновление из панели с просмотром списка изменений.
 
-GitHub Actions automatically builds static `linux-amd64` and `linux-arm64` binaries, generates `checksums.txt` and release notes via `git-cliff`, and publishes a GitHub Release that users can install right from the panel or via `caddydaddy update`.
+Установка одной командой — см. [Quick Install](#quick-install-linux-vps) выше.
 
-## CLI Commands
+---
 
-```bash
-caddydaddy serve                  # Run web panel
-caddydaddy update [--check]       # Check or apply latest GitHub release
-caddydaddy reset-password <pass>  # Reset admin password
-caddydaddy version                # Print version
-```
+## Documentation & License
 
-## License
-
-MIT
+* Local development, CLI flags, and release process: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
+* License: [MIT](LICENSE)
