@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowUpCircle, CheckCircle2, Loader2, RefreshCw } from "lucide-react";
 import { api, type UpdateInfo } from "@/lib/api";
 import type { Dict } from "@/lib/i18n";
@@ -12,12 +12,74 @@ interface UpdateModalProps {
   onUpdatedInfo: (info: UpdateInfo) => void;
 }
 
-function parseChangelogLines(raw: string): string[] {
-  return raw
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0 && !line.startsWith("#"))
-    .map((line) => line.replace(/^[-*•]\s+/, ""));
+interface ChangelogSection {
+  heading: string | null;
+  items: string[];
+}
+
+function parseChangelog(raw: string): ChangelogSection[] {
+  const sections: ChangelogSection[] = [];
+  let current: ChangelogSection | null = null;
+
+  for (const rawLine of raw.split("\n")) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (line.startsWith("### ")) {
+      current = { heading: line.slice(4).trim(), items: [] };
+      sections.push(current);
+      continue;
+    }
+    if (line.startsWith("#")) continue;
+
+    const item = line.replace(/^[-*•]\s+/, "");
+    if (!item) continue;
+    if (!current) {
+      current = { heading: null, items: [] };
+      sections.push(current);
+    }
+    current.items.push(item);
+  }
+
+  return sections.filter((s) => s.items.length > 0);
+}
+
+const INLINE_MD_RE = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)]+\))/g;
+
+function renderInlineMarkdown(text: string): ReactNode[] {
+  return text.split(INLINE_MD_RE).map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-foreground">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="rounded bg-secondary px-1 py-0.5 font-mono-code text-[12px] text-foreground"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    const linkMatch = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
+    if (linkMatch) {
+      return (
+        <a
+          key={idx}
+          href={linkMatch[2]}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary underline underline-offset-2 hover:opacity-80"
+        >
+          {linkMatch[1]}
+        </a>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
 }
 
 export function UpdateModal({
@@ -77,7 +139,7 @@ export function UpdateModal({
     }
   };
 
-  const changelogItems = info?.changelog ? parseChangelogLines(info.changelog) : [];
+  const changelogSections = info?.changelog ? parseChangelog(info.changelog) : [];
 
   return (
     <Sheet title={t.updateTitle} onClose={onClose}>
@@ -123,21 +185,34 @@ export function UpdateModal({
               </div>
             ) : (
               <>
-                {changelogItems.length > 0 && (
+                {changelogSections.length > 0 && (
                   <div className="flex flex-col gap-2.5">
                     <span className="text-sm leading-5 font-medium text-foreground">
                       {info.latest_version
                         ? `${t.changelogTitleIn} v${info.latest_version}`
                         : t.changelogTitle}
                     </span>
-                    <ul className="flex max-h-60 flex-col gap-1 overflow-y-auto rounded-xl bg-input p-4 text-sm leading-[21px] text-foreground">
-                      {changelogItems.map((item, idx) => (
-                        <li key={idx} className="flex items-start gap-2.5 pl-1">
-                          <span className="mt-[8.5px] h-[4.5px] w-[4.5px] shrink-0 rounded-full bg-muted-foreground/70" />
-                          <span>{item}</span>
-                        </li>
+                    <div className="flex max-h-60 flex-col gap-3.5 overflow-y-auto rounded-xl bg-input p-4 text-sm leading-[21px] text-foreground">
+                      {changelogSections.map((section, sIdx) => (
+                        <div key={sIdx} className="flex flex-col gap-1.5">
+                          {section.heading && (
+                            <div className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                              {section.heading}
+                            </div>
+                          )}
+                          <ul className="flex flex-col gap-1">
+                            {section.items.map((item, idx) => (
+                              <li key={idx} className="flex items-start gap-2.5 pl-1">
+                                <span className="mt-[8.5px] h-[4.5px] w-[4.5px] shrink-0 rounded-full bg-muted-foreground/70" />
+                                <span className="text-foreground/90">
+                                  {renderInlineMarkdown(item)}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
                       ))}
-                    </ul>
+                    </div>
                   </div>
                 )}
 
