@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { AlertTriangle, Check, Copy } from "lucide-react";
-import { copyText } from "../lib/clipboard";
-import type { Dict } from "../lib/i18n";
-import { DEMO_IP } from "../lib/privacy";
+import { copyText } from "@/lib/clipboard";
+import type { Dict } from "@/lib/i18n";
+import { DEMO_IP } from "@/lib/privacy";
 import { Sheet } from "./Sheet";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 
 interface OriginHelperModalProps {
   vpsIp: string;
@@ -11,8 +12,6 @@ interface OriginHelperModalProps {
   t: Dict;
   onClose: () => void;
 }
-
-type Tab = "fastpanel" | "nginx" | "caddy" | "ufw";
 
 function CodeBlock({ title, code, t }: { title: string; code: string; t: Dict }) {
   const [copied, setCopied] = useState(false);
@@ -24,37 +23,45 @@ function CodeBlock({ title, code, t }: { title: string; code: string; t: Dict })
     }
   };
 
+  const lines = code.split("\n");
+
   return (
-    <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg)]">
-      <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2">
-        <span className="text-[13px] font-medium text-[var(--text-muted)]">{title}</span>
+    <div className="overflow-hidden rounded-xl border border-border bg-background">
+      <div className="flex items-center justify-between gap-3 border-b border-border bg-input py-2 pr-2.5 pl-3.5">
+        <span className="truncate text-xs font-medium text-muted-foreground">{title}</span>
         <button
           type="button"
           onClick={handleCopy}
-          className="btn-transition inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--text)] hover:border-[var(--accent)]"
+          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-secondary px-2.5 py-[5px] text-xs font-medium whitespace-nowrap text-foreground transition-colors hover:bg-secondary/80"
         >
           {copied ? (
             <>
-              <Check className="h-3.5 w-3.5 text-[var(--ok)]" />
+              <Check className="h-[13px] w-[13px] text-success" />
               <span>{t.copied}</span>
             </>
           ) : (
             <>
-              <Copy className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+              <Copy className="h-[13px] w-[13px] text-muted-foreground" />
               <span>{t.copy}</span>
             </>
           )}
         </button>
       </div>
-      <pre className="overflow-x-auto p-3.5 font-mono-code text-[13px] leading-relaxed text-[var(--text)]">
-        <code>{code}</code>
+      <pre className="overflow-x-auto p-3.5 font-mono-code text-[12.5px] leading-5">
+        {lines.map((line, idx) => (
+          <div
+            key={idx}
+            className={line.trim().startsWith("#") ? "text-muted-foreground" : "text-foreground"}
+          >
+            {line === "" ? " " : line}
+          </div>
+        ))}
       </pre>
     </div>
   );
 }
 
 export function OriginHelperModal({ vpsIp, privacyMode, t, onClose }: OriginHelperModalProps) {
-  const [tab, setTab] = useState<Tab>("fastpanel");
   const ip = privacyMode ? DEMO_IP : vpsIp.trim() || "YOUR_PROXY_IP";
 
   const nginxSnippet = `# Trust proxy IP
@@ -74,94 +81,87 @@ sudo ufw delete allow 80/tcp
 sudo ufw delete allow 443/tcp
 sudo ufw reload`;
 
-  const tabs: Array<[Tab, string]> = [
-    ["fastpanel", t.tabFastpanel],
-    ["nginx", t.tabNginx],
-    ["caddy", t.tabCaddy],
-    ["ufw", t.tabUfw],
-  ];
-
   return (
     <Sheet title={t.originTitle} subtitle={t.originSubtitle} onClose={onClose}>
-      <div className="space-y-4">
+      <div className="flex flex-col gap-6">
         {!vpsIp.trim() && (
-          <div className="rounded-xl border border-[var(--warn)]/40 bg-[var(--warn)]/10 px-3.5 py-2 text-[13px] text-[var(--warn)]">
+          <div className="rounded-xl bg-warning/10 px-3.5 py-2.5 text-[13px] text-warning">
             {t.vpsIpMissingNotice}
           </div>
         )}
 
-        <div className="grid grid-cols-4 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-0.5">
-          {tabs.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className="btn-transition rounded-lg px-2 py-1.5 text-[13px] font-medium"
-              style={
-                tab === key
-                  ? { backgroundColor: "var(--accent)", color: "var(--accent-fg)" }
-                  : { color: "var(--text-muted)" }
-              }
-            >
-              {label}
-            </button>
-          ))}
+        {/* Universal migration order above tabs */}
+        <div className="flex flex-col gap-2.5">
+          <h3 className="text-sm leading-5 font-semibold text-foreground">{t.moveOrderTitle}</h3>
+          <ol className="flex flex-col gap-1 text-sm leading-[21px] text-muted-foreground">
+            <li className="flex items-start gap-2">
+              <span className="w-4 shrink-0 text-muted-foreground/65 tabular">1.</span>
+              <span>{t.moveStep1}</span>
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="w-4 shrink-0 text-muted-foreground/65 tabular">2.</span>
+              <span>{t.moveStep2}</span>
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="w-4 shrink-0 text-muted-foreground/65 tabular">3.</span>
+              <span>
+                {t.moveStep3Prefix}{" "}
+                <code className="font-mono-code text-[13px] text-foreground">{ip}</code>
+              </span>
+            </li>
+          </ol>
         </div>
 
-        {tab === "fastpanel" && (
-          <div className="space-y-3.5">
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5">
-              <div className="text-[13px] font-semibold text-[var(--text)]">
-                {t.moveOrderTitle}
-              </div>
-              <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-[13px] text-[var(--text-muted)]">
-                <li>{t.moveStep1}</li>
-                <li>{t.moveStep2}</li>
-                <li>{t.moveStep3}</li>
-              </ol>
-            </div>
+        <Tabs defaultValue="fastpanel" className="flex flex-col gap-4">
+          <TabsList>
+            <TabsTrigger value="fastpanel">{t.tabFastpanel}</TabsTrigger>
+            <TabsTrigger value="nginx">{t.tabNginx}</TabsTrigger>
+            <TabsTrigger value="caddy">{t.tabCaddy}</TabsTrigger>
+            <TabsTrigger value="ufw">{t.tabUfw}</TabsTrigger>
+          </TabsList>
 
-            <div className="space-y-1 text-[13px] text-[var(--text-muted)]">
-              <div className="font-semibold text-[var(--text)]">{t.fpQuickSettingsTitle}</div>
-              <div>• {t.fpSettingSsl}</div>
-              <div>• {t.fpSettingGzip}</div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="text-[13px] text-[var(--text-muted)]">
-                {t.fpIncludesHint}{" "}
-                <code className="font-mono-code text-[12px] text-[var(--text)]">
-                  /etc/nginx/fastpanel2-sites/&lt;user&gt;/&lt;domain&gt;.includes
-                </code>
-              </div>
-              <CodeBlock title={t.realIpSnippetTitle} code={nginxSnippet} t={t} />
-            </div>
-          </div>
-        )}
-
-        {tab === "nginx" && (
-          <div className="space-y-2.5">
-            <p className="text-[13px] text-[var(--text-muted)]">{t.nginxOriginNote}</p>
+          <TabsContent value="fastpanel" className="flex flex-col gap-4">
             <CodeBlock title={t.realIpSnippetTitle} code={nginxSnippet} t={t} />
-          </div>
-        )}
 
-        {tab === "caddy" && (
-          <div className="space-y-2.5">
-            <p className="text-[13px] text-[var(--text-muted)]">{t.caddyOriginNote}</p>
+            <ul className="flex flex-col gap-1 pl-1 text-sm leading-[21px] text-muted-foreground">
+              <li className="flex items-start gap-2.5">
+                <span className="mt-[8.5px] h-[4.5px] w-[4.5px] shrink-0 rounded-full bg-muted-foreground/60" />
+                <span>
+                  {t.fpFileLabel}{" "}
+                  <code className="font-mono-code text-[12.5px] text-foreground">
+                    /etc/nginx/fastpanel2-sites/&lt;user&gt;/&lt;domain&gt;.includes
+                  </code>
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="mt-[8.5px] h-[4.5px] w-[4.5px] shrink-0 rounded-full bg-muted-foreground/60" />
+                <span>{t.fpSettingSsl}</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="mt-[8.5px] h-[4.5px] w-[4.5px] shrink-0 rounded-full bg-muted-foreground/60" />
+                <span>{t.fpSettingGzip}</span>
+              </li>
+            </ul>
+          </TabsContent>
+
+          <TabsContent value="nginx" className="flex flex-col gap-3">
+            <p className="text-sm leading-[21px] text-muted-foreground">{t.nginxOriginNote}</p>
+            <CodeBlock title={t.realIpSnippetTitle} code={nginxSnippet} t={t} />
+          </TabsContent>
+
+          <TabsContent value="caddy" className="flex flex-col gap-3">
+            <p className="text-sm leading-[21px] text-muted-foreground">{t.caddyOriginNote}</p>
             <CodeBlock title={t.realIpSnippetTitle} code={caddySnippet} t={t} />
-          </div>
-        )}
+          </TabsContent>
 
-        {tab === "ufw" && (
-          <div className="space-y-3">
-            <div className="flex items-start gap-2.5 rounded-xl border border-[var(--warn)]/40 bg-[var(--warn)]/10 p-3 text-[13px] text-[var(--warn)]">
+          <TabsContent value="ufw" className="flex flex-col gap-4">
+            <div className="flex items-start gap-2.5 rounded-xl bg-warning/10 px-3.5 py-3 text-[13px] leading-[19px] text-warning">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{t.ufwWarning}</span>
             </div>
             <CodeBlock title={t.ufwSnippetTitle} code={ufwSnippet} t={t} />
-          </div>
-        )}
+          </TabsContent>
+        </Tabs>
       </div>
     </Sheet>
   );

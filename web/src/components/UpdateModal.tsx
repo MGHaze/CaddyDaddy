@@ -1,14 +1,23 @@
 import { useEffect, useState } from "react";
-import { ArrowUpCircle, CheckCircle2, ExternalLink, Loader2, RefreshCw } from "lucide-react";
-import { api, type UpdateInfo } from "../lib/api";
-import type { Dict } from "../lib/i18n";
+import { ArrowUpCircle, CheckCircle2, Loader2, RefreshCw } from "lucide-react";
+import { api, type UpdateInfo } from "@/lib/api";
+import type { Dict } from "@/lib/i18n";
 import { Sheet } from "./Sheet";
+import { Button } from "./ui/button";
 
 interface UpdateModalProps {
   initialInfo: UpdateInfo | null;
   t: Dict;
   onClose: () => void;
   onUpdatedInfo: (info: UpdateInfo) => void;
+}
+
+function parseChangelogLines(raw: string): string[] {
+  return raw
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith("#"))
+    .map((line) => line.replace(/^[-*•]\s+/, ""));
 }
 
 export function UpdateModal({
@@ -68,67 +77,75 @@ export function UpdateModal({
     }
   };
 
+  const changelogItems = info?.changelog ? parseChangelogLines(info.changelog) : [];
+
   return (
     <Sheet title={t.updateTitle} onClose={onClose}>
-      <div className="space-y-4">
+      <div className="flex flex-col gap-6">
         {checking ? (
-          <div className="flex items-center justify-center gap-2 py-8 text-[14px] text-[var(--text-muted)]">
+          <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
             <span>{t.loading}</span>
           </div>
         ) : restarting ? (
           <div className="flex flex-col items-center gap-3 py-8 text-center">
-            <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" />
-            <p className="text-[14px] text-[var(--text)]">{t.restartingMsg}</p>
+            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            <p className="text-sm text-foreground">{t.restartingMsg}</p>
           </div>
         ) : info ? (
           <>
-            <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-3 text-[14px]">
-              <div>
-                <div className="text-[13px] text-[var(--text-muted)]">{t.currentVersion}</div>
-                <div className="font-mono-code font-semibold text-[var(--text)]">
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-input py-3 pr-3 pl-4">
+              <div className="flex flex-col gap-[3px]">
+                <span className="text-[13px] leading-4 text-muted-foreground">
+                  {t.currentVersion}
+                </span>
+                <span className="font-mono-code text-base leading-5 font-semibold text-foreground">
                   v{info.current_version}
-                </div>
+                </span>
               </div>
-              {info.update_available && info.latest_version && (
-                <div className="text-right">
-                  <div className="text-[13px] text-[var(--text-muted)]">{t.latestVersion}</div>
-                  <div className="font-mono-code font-semibold text-[var(--accent)]">
-                    v{info.latest_version}
-                  </div>
-                </div>
-              )}
+
+              <Button variant="secondary" size="sm" onClick={() => check(true)}>
+                <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" />
+                <span>{t.checkAgainBtn}</span>
+              </Button>
             </div>
 
             {!info.configured ? (
-              <p className="text-[14px] text-[var(--text-muted)]">{t.updateNotConfigured}</p>
+              <p className="text-sm text-muted-foreground">{t.updateNotConfigured}</p>
             ) : info.error ? (
-              <div className="rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3.5 py-2.5 text-[13px] text-[var(--danger)]">
+              <div className="rounded-xl bg-destructive/12 px-3.5 py-2.5 text-[13px] text-destructive">
                 {info.error}
               </div>
             ) : !info.update_available ? (
-              <div className="flex items-center gap-2 text-[14px] text-[var(--ok)]">
+              <div className="flex items-center gap-2 text-sm text-success">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>{t.upToDate}</span>
               </div>
             ) : (
               <>
-                {info.changelog && (
-                  <div>
-                    <div className="mb-1.5 text-[13px] font-medium text-[var(--text)]">
-                      {t.changelogTitle}
-                    </div>
-                    <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5 text-[13px] leading-relaxed text-[var(--text)]">
-                      {info.changelog}
-                    </pre>
+                {changelogItems.length > 0 && (
+                  <div className="flex flex-col gap-2.5">
+                    <span className="text-sm leading-5 font-medium text-foreground">
+                      {info.latest_version
+                        ? `${t.changelogTitleIn} v${info.latest_version}`
+                        : t.changelogTitle}
+                    </span>
+                    <ul className="flex max-h-60 flex-col gap-1 overflow-y-auto rounded-xl bg-input p-4 text-sm leading-[21px] text-foreground">
+                      {changelogItems.map((item, idx) => (
+                        <li key={idx} className="flex items-start gap-2.5 pl-1">
+                          <span className="mt-[8.5px] h-[4.5px] w-[4.5px] shrink-0 rounded-full bg-muted-foreground/70" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 )}
 
-                <button
-                  type="button"
+                <Button
+                  size="lg"
                   onClick={apply}
                   disabled={applying || !info.download_url}
-                  className="btn-transition flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-[15px] font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-60"
+                  className="w-full"
                 >
                   {applying ? (
                     <>
@@ -139,41 +156,19 @@ export function UpdateModal({
                     <>
                       <ArrowUpCircle className="h-4 w-4" />
                       <span>
-                        {t.applyUpdateBtn} (v{info.latest_version})
+                        {t.applyUpdateBtn}
+                        {info.latest_version ? ` v${info.latest_version}` : ""}
                       </span>
                     </>
                   )}
-                </button>
+                </Button>
               </>
             )}
-
-            <div className="flex items-center justify-between pt-1">
-              <button
-                type="button"
-                onClick={() => check(true)}
-                className="btn-transition inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[13px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text)]"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span>{t.checkUpdatesBtn}</span>
-              </button>
-
-              {info.release_url && (
-                <a
-                  href={info.release_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[13px] font-medium text-[var(--accent)] hover:underline"
-                >
-                  <span>{t.openGithub}</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              )}
-            </div>
           </>
         ) : null}
 
         {error && (
-          <div className="rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3.5 py-2.5 text-[13px] text-[var(--danger)]">
+          <div className="rounded-xl bg-destructive/12 px-3.5 py-2.5 text-[13px] text-destructive">
             {error}
           </div>
         )}

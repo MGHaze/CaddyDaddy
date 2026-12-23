@@ -3,19 +3,30 @@ import {
   ArrowUpCircle,
   Check,
   Copy,
-  Eye,
   EyeOff,
+  Globe,
   LogOut,
   Moon,
+  MoreHorizontal,
   Send,
   Server,
   Settings,
   Sun,
 } from "lucide-react";
-import type { SystemStatus, UpdateInfo } from "../lib/api";
-import { copyText } from "../lib/clipboard";
-import type { Dict, Lang } from "../lib/i18n";
-import { MASKED_IP } from "../lib/privacy";
+import type { SystemStatus, UpdateInfo } from "@/lib/api";
+import { copyText } from "@/lib/clipboard";
+import type { Dict, Lang } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import { LogoMark } from "./LogoMark";
+import { PrivacyValue } from "./PrivacyValue";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
+import { Switch } from "./ui/switch";
 
 interface HeaderProps {
   system: SystemStatus | null;
@@ -53,7 +64,6 @@ export function Header({
   const [copiedIp, setCopiedIp] = useState(false);
 
   const ip = system?.settings.vps_public_ip || "";
-  const displayIp = privacyMode ? MASKED_IP : ip;
   const copyIp = async () => {
     if (!ip) return;
     if (await copyText(ip)) {
@@ -68,85 +78,70 @@ export function Header({
     : caddyOk
       ? t.caddyRunning
       : t.caddyDown;
+  const telegramActive = Boolean(
+    system?.settings.telegram_configured && system.settings.telegram_enabled
+  );
+  const hasUpdate = Boolean(updateInfo?.update_available && updateInfo.latest_version);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur">
-      <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-4 py-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--accent-fg)]">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 2 4 6v6c0 5.25 3.4 9.74 8 11 4.6-1.26 8-5.75 8-11V6l-8-4Z" />
-                <path d="m9 12 2 2 4-4" />
-              </svg>
-            </span>
-            <span className="text-[17px] font-bold tracking-tight text-[var(--text)]">
+    <header className="sticky top-0 z-30 bg-background/95 backdrop-blur">
+      <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 pt-3 pb-2.5 sm:px-5 sm:py-4">
+        <div className="flex min-w-0 items-center gap-5">
+          <div className="group/brand flex shrink-0 items-center gap-[7px] select-none">
+            <LogoMark />
+            <span className="text-[16px] leading-5 font-semibold tracking-[-0.02em] whitespace-nowrap text-foreground sm:text-[17px] sm:leading-[22px]">
               {t.brand}
             </span>
           </div>
 
-          {ip && (
+          {ip ? (
             <button
               type="button"
               onClick={copyIp}
-              title={t.copy}
-              className="btn-transition hidden items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-0.5 text-[13px] font-mono-code text-[var(--text-muted)] hover:text-[var(--text)] sm:inline-flex"
+              title={system?.caddy.error ?? `${caddyLabel} · ${t.copy}`}
+              className="hidden h-8 shrink-0 cursor-pointer items-center gap-2 rounded-lg bg-input pr-2.5 pl-[11px] text-[13px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:inline-flex"
             >
-              <span>{displayIp}</span>
+              <span
+                className={cn(
+                  "h-[7px] w-[7px] shrink-0 rounded-full",
+                  caddyOk ? "bg-success" : "bg-destructive"
+                )}
+              />
+              <PrivacyValue
+                value={ip}
+                blurred={privacyMode}
+                className="text-[13px] leading-[14px] pt-[1.5px]"
+              />
               {copiedIp ? (
-                <Check className="h-3.5 w-3.5 text-[var(--ok)]" />
+                <Check className="h-[13px] w-[13px] shrink-0 text-success" />
               ) : (
-                <Copy className="h-3.5 w-3.5" />
+                <Copy className="h-[13px] w-[13px] shrink-0" />
               )}
             </button>
-          )}
-
-          <span
-            title={system?.caddy.error ?? caddyLabel}
-            className="hidden items-center gap-1.5 text-[13px] text-[var(--text-muted)] md:inline-flex"
-          >
+          ) : (
             <span
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: caddyOk ? "var(--ok)" : "var(--danger)" }}
-            />
-            <span>{caddyLabel}</span>
-          </span>
+              title={system?.caddy.error ?? caddyLabel}
+              className="hidden h-8 shrink-0 items-center gap-2 rounded-lg bg-input px-2.5 text-[13px] text-muted-foreground sm:inline-flex"
+            >
+              <span
+                className={cn(
+                  "h-[7px] w-[7px] shrink-0 rounded-full",
+                  caddyOk ? "bg-success" : "bg-destructive"
+                )}
+              />
+              <span>{caddyLabel}</span>
+            </span>
+          )}
         </div>
 
-        <div className="flex items-center gap-1">
-          {updateInfo?.update_available && (
-            <button
-              type="button"
-              onClick={onOpenUpdate}
-              className="btn-transition inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-2.5 py-1.5 text-[13px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-hover)]"
-            >
-              <ArrowUpCircle className="h-4 w-4" />
-              <span className="hidden sm:inline">v{updateInfo.latest_version}</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onTogglePrivacy}
-            title={privacyMode ? t.privacyOn : t.privacyOff}
-            aria-pressed={privacyMode}
-            className="btn-transition rounded-lg p-1.5"
-            style={
-              privacyMode
-                ? { backgroundColor: "var(--surface-subtle)", color: "var(--accent)" }
-                : { color: "var(--text-muted)" }
-            }
-          >
-            {privacyMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-          </button>
-
+        <nav className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={onOpenOrigin}
             title={t.originTitle}
-            className="btn-transition inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text)]"
+            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:h-[34px] sm:w-auto sm:px-2.5"
           >
-            <Server className="h-4 w-4" />
+            <Server className="h-4 w-4 sm:hidden" />
             <span className="hidden sm:inline">{t.originHelper}</span>
           </button>
 
@@ -154,60 +149,119 @@ export function Header({
             type="button"
             onClick={onOpenTelegram}
             title={t.telegram}
-            className="btn-transition relative inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text)]"
+            className="relative inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center gap-[7px] rounded-md text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:h-[34px] sm:w-auto sm:px-2.5"
           >
-            <Send className="h-4 w-4" />
-            {system?.settings.telegram_configured && system.settings.telegram_enabled && (
-              <span
-                className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full"
-                style={{ backgroundColor: "var(--ok)" }}
-              />
+            {telegramActive && (
+              <span className="absolute top-[5px] right-[5px] h-1.5 w-1.5 shrink-0 rounded-full bg-success sm:static" />
             )}
+            <Send className="h-4 w-4 sm:hidden" />
+            <span className="hidden sm:inline">{t.telegram}</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenSettings}
             title={t.settings}
-            className="btn-transition rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text)]"
+            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:h-[34px] sm:w-auto sm:px-2.5"
           >
-            <Settings className="h-4 w-4" />
+            <Settings className="h-4 w-4 sm:hidden" />
+            <span className="hidden sm:inline">{t.settings}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onToggleLang}
-            className="btn-transition rounded-lg px-2 py-1 text-[13px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text)]"
-          >
-            {lang === "ru" ? "EN" : "RU"}
-          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label={t.moreMenuLabel}
+              className={cn(
+                "relative inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:h-[34px] sm:w-[34px]",
+                privacyMode ? "bg-secondary text-foreground" : "text-muted-foreground"
+              )}
+            >
+              <MoreHorizontal className="h-4 w-4" />
+              {(hasUpdate || privacyMode) && (
+                <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-primary" />
+              )}
+            </DropdownMenuTrigger>
 
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label="Toggle theme"
-            className="btn-transition rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text)]"
-          >
-            {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                closeOnClick={false}
+                onClick={onTogglePrivacy}
+              >
+                <span className="flex items-center gap-2.5">
+                  <EyeOff
+                    className={cn(
+                      "h-4 w-4",
+                      privacyMode ? "text-primary" : "text-muted-foreground"
+                    )}
+                  />
+                  <span>{t.privacyLabel}</span>
+                </span>
+                <span onClick={(e) => e.stopPropagation()} className="flex items-center">
+                  <Switch
+                    checked={privacyMode}
+                    onCheckedChange={onTogglePrivacy}
+                    aria-label={t.privacyLabel}
+                  />
+                </span>
+              </DropdownMenuItem>
 
-          <button
-            type="button"
-            onClick={onLogout}
-            title={t.logout}
-            className="btn-transition rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--danger)]"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
-        </div>
+              <DropdownMenuItem onClick={onToggleTheme}>
+                <span className="flex items-center gap-2.5">
+                  {dark ? (
+                    <Sun className="h-4 w-4 text-muted-foreground" />
+                  ) : (
+                    <Moon className="h-4 w-4 text-muted-foreground" />
+                  )}
+                  <span>{dark ? t.lightThemeLabel : t.darkThemeLabel}</span>
+                </span>
+              </DropdownMenuItem>
+
+              <DropdownMenuItem onClick={onToggleLang}>
+                <span className="flex items-center gap-2.5">
+                  <Globe className="h-4 w-4 text-muted-foreground" />
+                  <span>{t.languageLabel}</span>
+                </span>
+                <span className="font-mono-code text-xs text-muted-foreground">
+                  <span className={lang === "ru" ? "text-foreground" : ""}>RU</span>
+                  {" / "}
+                  <span className={lang === "en" ? "text-foreground" : ""}>EN</span>
+                </span>
+              </DropdownMenuItem>
+
+              {hasUpdate && updateInfo?.latest_version && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="accent" onClick={onOpenUpdate}>
+                    <span className="flex items-center gap-2.5">
+                      <ArrowUpCircle className="h-4 w-4" />
+                      <span>
+                        {t.updateBadge} v{updateInfo.latest_version}
+                      </span>
+                    </span>
+                  </DropdownMenuItem>
+                </>
+              )}
+
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onClick={onLogout}>
+                <span className="flex items-center gap-2.5">
+                  <LogOut className="h-4 w-4" />
+                  <span>{t.logout}</span>
+                </span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </nav>
       </div>
 
-      {/* Mobile compact IP & Caddy status strip */}
-      <div className="flex items-center justify-between border-t border-[var(--border)] px-4 py-1.5 text-[13px] text-[var(--text-muted)] sm:hidden">
+      {/* Mobile compact Caddy status & IP strip (borderless) */}
+      <div className="flex items-center justify-between px-4 pt-0.5 pb-2.5 text-[13px] text-muted-foreground sm:hidden">
         <span className="inline-flex items-center gap-1.5">
           <span
-            className="h-2 w-2 rounded-full"
-            style={{ backgroundColor: caddyOk ? "var(--ok)" : "var(--danger)" }}
+            className={cn(
+              "h-[7px] w-[7px] shrink-0 rounded-full",
+              caddyOk ? "bg-success" : "bg-destructive"
+            )}
           />
           <span>{caddyLabel}</span>
         </span>
@@ -215,13 +269,17 @@ export function Header({
           <button
             type="button"
             onClick={copyIp}
-            className="inline-flex items-center gap-1 font-mono-code text-[var(--text-muted)]"
+            className="inline-flex cursor-pointer items-center gap-1.5 text-muted-foreground hover:text-foreground"
           >
-            <span>{displayIp}</span>
+            <PrivacyValue
+              value={ip}
+              blurred={privacyMode}
+              className="text-[13px] leading-[14px] pt-[1.5px]"
+            />
             {copiedIp ? (
-              <Check className="h-3.5 w-3.5 text-[var(--ok)]" />
+              <Check className="h-[13px] w-[13px] text-success" />
             ) : (
-              <Copy className="h-3.5 w-3.5" />
+              <Copy className="h-[13px] w-[13px]" />
             )}
           </button>
         )}

@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { api } from "../lib/api";
-import type { Dict, Lang } from "../lib/i18n";
+import { api } from "@/lib/api";
+import type { Dict, Lang } from "@/lib/i18n";
+import { LogoMark } from "./LogoMark";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
 
 interface LoginScreenProps {
   lang: Lang;
@@ -29,60 +32,66 @@ export function LoginScreen({ lang, t, onToggleLang, onSuccess }: LoginScreenPro
   };
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-8">
-      <div className="w-full max-w-sm rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-background px-5 py-10 text-foreground">
+      <div className="flex w-full max-w-[380px] flex-col gap-8">
         <div className="flex items-center justify-between">
-          <h1 className="text-[22px] font-bold tracking-tight text-[var(--text)]">
-            {t.loginTitle}
-          </h1>
+          <div className="group/brand flex items-center gap-[7px] select-none">
+            <LogoMark />
+            <span className="text-[17px] leading-[22px] font-semibold tracking-[-0.02em] text-foreground">
+              {t.brand}
+            </span>
+          </div>
           <button
             type="button"
             onClick={onToggleLang}
-            className="btn-transition rounded-lg px-2 py-1 text-[13px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-subtle)]"
+            className="cursor-pointer rounded-md px-2 py-1 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           >
             {lang === "ru" ? "EN" : "RU"}
           </button>
         </div>
-        <p className="mt-1.5 text-[15px] text-[var(--text-muted)]">{t.loginSubtitle}</p>
 
-        <form onSubmit={submit} className="mt-5 space-y-4">
-          {/* Visually hidden username so Chrome/Safari/Bitwarden autofill works without visible login field */}
-          <input
-            type="text"
-            name="username"
-            autoComplete="username"
-            value="admin"
-            readOnly
-            tabIndex={-1}
-            aria-hidden="true"
-            className="sr-only"
-          />
-          <input
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            required
-            autoFocus
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder={t.passwordLabel}
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-[15px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
-          />
+        <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.02em] text-foreground">
+              {t.loginTitle}
+            </h1>
+            <p className="text-sm leading-5 text-muted-foreground">{t.loginSubtitle}</p>
+          </div>
 
-          {error && (
-            <div className="rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3.5 py-2.5 text-[13px] text-[var(--danger)]">
-              {error}
-            </div>
-          )}
+          <form onSubmit={submit} className="flex flex-col gap-3.5">
+            {/* Visually hidden username so Chrome/Safari/Bitwarden autofill works without visible login field */}
+            <input
+              type="text"
+              name="username"
+              autoComplete="username"
+              value="admin"
+              readOnly
+              tabIndex={-1}
+              aria-hidden="true"
+              className="sr-only"
+            />
+            <Input
+              type="password"
+              name="password"
+              autoComplete="current-password"
+              required
+              autoFocus
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder={t.passwordLabel}
+            />
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-transition w-full rounded-xl bg-[var(--accent)] px-4 py-2.5 text-[15px] font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-60"
-          >
-            {loading ? t.loading : t.loginButton}
-          </button>
-        </form>
+            {error && (
+              <div className="rounded-xl bg-destructive/12 px-3.5 py-2.5 text-[13px] text-destructive">
+                {error}
+              </div>
+            )}
+
+            <Button type="submit" size="lg" disabled={loading} className="w-full">
+              {loading ? t.loading : t.loginButton}
+            </Button>
+          </form>
+        </div>
       </div>
     </div>
   );

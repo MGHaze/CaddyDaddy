@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from "react";
-import { api } from "../lib/api";
-import type { Dict, Lang } from "../lib/i18n";
+import { api } from "@/lib/api";
+import type { Dict, Lang } from "@/lib/i18n";
+import { LogoMark } from "./LogoMark";
+import { Button } from "./ui/button";
+import { Checkbox } from "./ui/checkbox";
+import { Input } from "./ui/input";
 
 interface SetupWizardProps {
   detectedIp: string | null;
@@ -53,125 +57,129 @@ export function SetupWizard({
   };
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-8">
-      <div className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-background px-5 py-10 text-foreground">
+      <div className="flex w-full max-w-[440px] flex-col gap-8">
         <div className="flex items-center justify-between">
-          <h1 className="text-[22px] font-bold tracking-tight text-[var(--text)]">
-            {t.setupTitle}
-          </h1>
+          <div className="group/brand flex items-center gap-[7px] select-none">
+            <LogoMark />
+            <span className="text-[17px] leading-[22px] font-semibold tracking-[-0.02em] text-foreground">
+              {t.brand}
+            </span>
+          </div>
           <button
             type="button"
             onClick={onToggleLang}
-            className="btn-transition rounded-lg px-2 py-1 text-[13px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-subtle)]"
+            className="cursor-pointer rounded-md px-2 py-1 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           >
             {lang === "ru" ? "EN" : "RU"}
           </button>
         </div>
-        <p className="mt-1.5 text-[15px] text-[var(--text-muted)]">{t.setupSubtitle}</p>
 
-        <form onSubmit={submit} className="mt-5 space-y-4">
-          {/* Visually hidden username so Chrome/Safari/Bitwarden save password cleanly */}
-          <input
-            type="text"
-            name="username"
-            autoComplete="username"
-            value="admin"
-            readOnly
-            tabIndex={-1}
-            aria-hidden="true"
-            className="sr-only"
-          />
-          <div>
-            <label className="block text-[13px] font-medium text-[var(--text)]">
-              {t.passwordLabel}
-            </label>
-            <input
-              type="password"
-              name="password"
-              autoComplete="new-password"
-              required
-              autoFocus
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={t.passwordPlaceholder}
-              className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-[15px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
-            />
+        <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.02em] text-foreground">
+              {t.setupTitle}
+            </h1>
+            <p className="text-sm leading-5 text-muted-foreground">{t.setupSubtitle}</p>
           </div>
 
-          <div>
-            <label className="block text-[13px] font-medium text-[var(--text)]">
-              {t.passwordConfirmLabel}
-            </label>
-            <input
-              type="password"
-              name="confirm-password"
-              autoComplete="new-password"
-              required
-              minLength={6}
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-[15px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[13px] font-medium text-[var(--text)]">
-              {t.vpsIpLabel}
-            </label>
+          <form onSubmit={submit} className="flex flex-col gap-4">
+            {/* Visually hidden username so Chrome/Safari/Bitwarden save password cleanly */}
             <input
               type="text"
-              value={vpsIp}
-              onChange={(e) => setVpsIp(e.target.value)}
-              placeholder="203.0.113.10"
-              className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 font-mono-code text-[15px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+              name="username"
+              autoComplete="username"
+              value="admin"
+              readOnly
+              tabIndex={-1}
+              aria-hidden="true"
+              className="sr-only"
             />
-            <p className="mt-1 text-[13px] text-[var(--text-muted)]">{t.vpsIpHint}</p>
-          </div>
 
-          <div>
-            <label className="block text-[13px] font-medium text-[var(--text)]">
-              {t.panelDomainLabel}
-            </label>
-            <input
-              type="text"
-              value={panelDomain}
-              onChange={(e) => setPanelDomain(e.target.value)}
-              placeholder={t.panelDomainPlaceholder}
-              className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 font-mono-code text-[15px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
-            />
-            <p className="mt-1 text-[13px] text-[var(--text-muted)]">{t.panelDomainHint}</p>
-          </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm font-medium text-foreground">{t.passwordLabel}</label>
+              <Input
+                type="password"
+                name="password"
+                autoComplete="new-password"
+                required
+                autoFocus
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={t.passwordPlaceholder}
+              />
+            </div>
 
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
-            <input
-              type="checkbox"
-              checked={disableHttp3}
-              onChange={(e) => setDisableHttp3(e.target.checked)}
-              className="mt-1 h-4 w-4 accent-[var(--accent)]"
-            />
-            <div>
-              <div className="text-[14px] font-medium text-[var(--text)]">
-                {t.disableHttp3Global}
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm font-medium text-foreground">
+                {t.passwordConfirmLabel}
+              </label>
+              <Input
+                type="password"
+                name="confirm-password"
+                autoComplete="new-password"
+                required
+                minLength={6}
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                placeholder="••••••••"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm font-medium text-foreground">{t.vpsIpLabel}</label>
+              <Input
+                type="text"
+                value={vpsIp}
+                onChange={(e) => setVpsIp(e.target.value)}
+                placeholder="203.0.113.10"
+                className="font-mono-code"
+              />
+              <p className="text-[13px] text-muted-foreground">{t.vpsIpHint}</p>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm font-medium text-foreground">
+                {t.setupDomainLabel}
+              </label>
+              <Input
+                type="text"
+                value={panelDomain}
+                onChange={(e) => setPanelDomain(e.target.value)}
+                placeholder={t.panelDomainPlaceholder}
+                className="font-mono-code"
+              />
+              <p className="text-[13px] text-muted-foreground">{t.setupDomainHint}</p>
+            </div>
+
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-input p-3.5">
+              <Checkbox
+                checked={disableHttp3}
+                onCheckedChange={setDisableHttp3}
+                className="mt-0.5"
+              />
+              <div className="flex flex-col gap-0.5">
+                <span className="text-sm font-medium text-foreground">
+                  {t.disableHttp3Global}
+                </span>
+                <span className="text-[13px] leading-[19px] text-muted-foreground">
+                  {t.disableHttp3Hint}
+                </span>
               </div>
-              <div className="text-[13px] text-[var(--text-muted)]">{t.disableHttp3Hint}</div>
-            </div>
-          </label>
+            </label>
 
-          {error && (
-            <div className="rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3.5 py-2.5 text-[13px] text-[var(--danger)]">
-              {error}
-            </div>
-          )}
+            {error && (
+              <div className="rounded-xl bg-destructive/12 px-3.5 py-2.5 text-[13px] text-destructive">
+                {error}
+              </div>
+            )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-transition w-full rounded-xl bg-[var(--accent)] px-4 py-2.5 text-[15px] font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-60"
-          >
-            {loading ? t.saving : t.finishSetup}
-          </button>
-        </form>
+            <Button type="submit" size="lg" disabled={loading} className="w-full">
+              {loading ? t.saving : t.finishSetup}
+            </Button>
+          </form>
+        </div>
       </div>
     </div>
   );

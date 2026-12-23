@@ -1,11 +1,12 @@
-import { ExternalLink, Pencil, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
-import type { Site } from "../lib/api";
-import type { Dict } from "../lib/i18n";
-import { maskDomain, maskUpstream } from "../lib/privacy";
+import { ArrowUpRight, Pencil, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
+import type { Site } from "@/lib/api";
+import type { Dict } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import { PrivacyValue } from "./PrivacyValue";
+import { Switch } from "./ui/switch";
 
 interface SiteRowProps {
   site: Site;
-  index: number;
   privacyMode: boolean;
   checking: boolean;
   t: Dict;
@@ -20,9 +21,16 @@ function sslDaysLeft(iso: string | null): number | null {
   return Math.floor(ms / (1000 * 60 * 60 * 24));
 }
 
+function splitUpstream(upstream: string): { host: string; port: string } {
+  const idx = upstream.lastIndexOf(":");
+  if (idx > 0 && /^\d+$/.test(upstream.slice(idx + 1))) {
+    return { host: upstream.slice(0, idx), port: upstream.slice(idx) };
+  }
+  return { host: upstream, port: "" };
+}
+
 export function SiteRow({
   site,
-  index,
   privacyMode,
   checking,
   t,
@@ -31,16 +39,15 @@ export function SiteRow({
   onCheck,
 }: SiteRowProps) {
   const days = sslDaysLeft(site.ssl_expires_at);
-  const displayDomain = privacyMode ? maskDomain(index) : site.domain;
-  const displayUpstream = privacyMode ? maskUpstream(site.upstream) : site.upstream;
+  const { host, port } = splitUpstream(site.upstream);
 
-  const statusColor = !site.enabled
-    ? "var(--text-muted)"
+  const statusTone = !site.enabled
+    ? "muted"
     : site.last_status === "up"
-      ? "var(--ok)"
+      ? "ok"
       : site.last_status === "down"
-        ? "var(--danger)"
-        : "var(--warn)";
+        ? "danger"
+        : "warn";
 
   const statusText = !site.enabled
     ? t.statusPaused
@@ -54,67 +61,115 @@ export function SiteRow({
 
   return (
     <div
-      className={`flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between ${
-        site.enabled ? "" : "opacity-65"
-      }`}
+      className={cn(
+        "flex items-start justify-between gap-3.5 py-4 transition-opacity sm:items-center sm:py-[18px]",
+        !site.enabled && "opacity-60"
+      )}
     >
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-[7px]">
+        <div className="flex min-w-0 items-center gap-[9px]">
           <span
-            className="h-2.5 w-2.5 shrink-0 rounded-full"
-            style={{ backgroundColor: statusColor }}
+            className={cn(
+              "h-2 w-2 shrink-0 rounded-full",
+              statusTone === "ok" && "bg-success",
+              statusTone === "danger" && "bg-destructive",
+              statusTone === "warn" && "bg-warning",
+              statusTone === "muted" && "bg-muted-foreground"
+            )}
             title={statusText}
           />
-          {privacyMode ? (
-            <span className="truncate font-mono-code text-[15px] font-medium text-[var(--text)]">
-              {displayDomain}
-            </span>
-          ) : (
+
+          {site.enabled && !privacyMode ? (
             <a
               href={`https://${site.domain}`}
               target="_blank"
-              rel="noreferrer"
-              className="group inline-flex min-w-0 items-center gap-1.5 font-mono-code text-[15px] font-medium text-[var(--text)] hover:text-[var(--accent)]"
+              rel="noopener noreferrer"
+              title={t.openSite}
+              className="group inline-flex min-w-0 items-center gap-1 font-mono-code text-[15px] leading-[22px] font-medium text-foreground transition-colors hover:text-primary"
             >
-              <span className="truncate">{displayDomain}</span>
-              <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-75" />
+              <PrivacyValue value={site.domain} blurred={false} />
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-70 transition-all group-hover:translate-x-px group-hover:-translate-y-px group-hover:text-primary group-hover:opacity-100" />
             </a>
+          ) : (
+            <PrivacyValue
+              value={site.domain}
+              blurred={privacyMode}
+              className="text-[15px] leading-[22px] font-medium text-foreground"
+            />
           )}
+
+          <button
+            type="button"
+            onClick={() => onEdit(site)}
+            title={t.edit}
+            aria-label={privacyMode ? t.edit : `${t.edit} ${site.domain}`}
+            className="inline-flex h-[26px] w-[26px] shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          >
+            <Pencil className="h-[13px] w-[13px]" />
+          </button>
         </div>
 
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 pl-5 text-[13px] text-[var(--text-muted)]">
-          <span className="font-mono-code">
-            {site.upstream_scheme}://{displayUpstream}
-          </span>
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 pl-[17px] text-sm leading-5 text-muted-foreground">
+          <PrivacyValue
+            prefix={`${site.upstream_scheme}://`}
+            value={host}
+            suffix={port}
+            blurred={privacyMode}
+            className="text-sm text-muted-foreground"
+          />
 
-          <span className="tabular" style={{ color: statusColor }}>
-            {statusText}
-            {site.enabled && site.last_http_code ? ` (${site.last_http_code})` : ""}
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              className={cn(
+                "tabular font-medium",
+                statusTone === "ok" && "text-success",
+                statusTone === "danger" && "text-destructive",
+                statusTone === "warn" && "text-warning",
+                statusTone === "muted" && "font-normal text-muted-foreground"
+              )}
+            >
+              {statusText}
+              {site.enabled && site.last_http_code ? ` (${site.last_http_code})` : ""}
+            </span>
+
+            {site.enabled && (
+              <button
+                type="button"
+                onClick={() => onCheck(site)}
+                disabled={checking}
+                title={t.checkNow}
+                aria-label={t.checkNow}
+                className="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40"
+              >
+                <RefreshCw className={cn("h-[13px] w-[13px]", checking && "animate-spin")} />
+              </button>
+            )}
           </span>
 
           {site.enabled && (
-            <span className="inline-flex items-center gap-1 tabular">
+            <span className="inline-flex items-center gap-[5px] tabular">
               {site.ssl_status === "valid" ? (
                 <>
-                  <ShieldCheck className="h-3.5 w-3.5 text-[var(--ok)]" />
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-success" />
                   <span>
                     {t.sslValid}
                     {days != null ? ` ${days}${t.daysShort}` : ""}
                   </span>
                 </>
-              ) : site.ssl_status === "expiring" || site.ssl_status === "expired" ? (
+              ) : site.ssl_status === "expiring" ? (
                 <>
-                  <ShieldAlert className="h-3.5 w-3.5 text-[var(--danger)]" />
-                  <span className="text-[var(--danger)]">
-                    {site.ssl_status === "expired"
-                      ? t.sslExpired
-                      : `${t.sslExpiring} (${days ?? 0}${t.daysShort})`}
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-warning" />
+                  <span className="text-warning">
+                    {t.sslExpiring} ({days ?? 0}
+                    {t.daysShort})
                   </span>
                 </>
-              ) : site.ssl_status === "error" ? (
+              ) : site.ssl_status === "expired" || site.ssl_status === "error" ? (
                 <>
-                  <ShieldAlert className="h-3.5 w-3.5 text-[var(--warn)]" />
-                  <span className="text-[var(--warn)]">{t.sslError}</span>
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-destructive" />
+                  <span className="text-destructive">
+                    {site.ssl_status === "expired" ? t.sslExpired : t.sslError}
+                  </span>
                 </>
               ) : (
                 <span>{t.sslPending}</span>
@@ -124,43 +179,12 @@ export function SiteRow({
         </div>
       </div>
 
-      <div className="flex items-center justify-end gap-1.5 pl-5 sm:pl-0">
-        <button
-          type="button"
-          onClick={() => onCheck(site)}
-          disabled={checking || !site.enabled}
-          title={t.checkNow}
-          className="btn-transition rounded-lg p-2 text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text)] disabled:opacity-40"
-        >
-          <RefreshCw className={`h-4 w-4 ${checking ? "animate-spin" : ""}`} />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onEdit(site)}
-          title={t.edit}
-          className="btn-transition rounded-lg p-2 text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text)]"
-        >
-          <Pencil className="h-4 w-4" />
-        </button>
-
-        <button
-          type="button"
-          role="switch"
-          aria-checked={site.enabled}
-          onClick={() => onToggle(site)}
-          className="btn-transition relative ml-1 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5"
-          style={{
-            backgroundColor: site.enabled ? "var(--accent)" : "var(--border)",
-          }}
-        >
-          <span
-            className="inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-150"
-            style={{
-              transform: site.enabled ? "translateX(20px)" : "translateX(0px)",
-            }}
-          />
-        </button>
+      <div className="flex shrink-0 items-center pt-0.5 sm:pt-0">
+        <Switch
+          checked={site.enabled}
+          onCheckedChange={() => onToggle(site)}
+          aria-label={privacyMode ? t.sitesTitle : site.domain}
+        />
       </div>
     </div>
   );

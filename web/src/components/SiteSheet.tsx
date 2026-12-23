@@ -1,10 +1,15 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { AlertCircle, Check, CheckCircle2, ChevronDown, Copy, Loader2, Trash2 } from "lucide-react";
-import { api, type DnsCheckResult, type Site, type SiteInput } from "../lib/api";
-import { copyText } from "../lib/clipboard";
-import type { Dict } from "../lib/i18n";
-import { MASKED_IP, maskUpstream } from "../lib/privacy";
+import { api, type DnsCheckResult, type Site, type SiteInput } from "@/lib/api";
+import { copyText } from "@/lib/clipboard";
+import type { Dict } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import { PrivacyValue } from "./PrivacyValue";
 import { Sheet } from "./Sheet";
+import { Button } from "./ui/button";
+import { Checkbox } from "./ui/checkbox";
+import { Input } from "./ui/input";
+import { Textarea } from "./ui/textarea";
 
 interface SiteSheetProps {
   site: Site | null;
@@ -171,158 +176,162 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
     }
   };
 
-  const currentRecords = dns
-    ? privacyMode
-      ? MASKED_IP
-      : [...dns.a_records, ...dns.aaaa_records].join(", ")
-    : "";
-  const maskExisting = privacyMode && Boolean(site);
+  const currentRecords = dns ? [...dns.a_records, ...dns.aaaa_records].join(", ") : "";
+  const blurExisting = privacyMode && Boolean(site);
 
   return (
     <Sheet title={site ? t.editSiteTitle : t.addSiteTitle} onClose={onClose}>
-      <form onSubmit={submit} className="space-y-4">
-        <div>
-          <label className="block text-[13px] font-medium text-[var(--text)]">
-            {t.domainLabel}
-          </label>
-          <input
-            type="text"
-            required
-            autoFocus={!site}
-            value={maskExisting ? "site.example" : domain}
-            readOnly={maskExisting}
-            onChange={(e) => setDomain(e.target.value)}
-            placeholder={t.domainPlaceholder}
-            className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 font-mono-code text-[15px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
-          />
+      <form onSubmit={submit} className="flex flex-col gap-6">
+        <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-medium text-foreground">{t.domainLabel}</label>
+            <Input
+              type="text"
+              required
+              autoFocus={!site}
+              value={domain}
+              readOnly={blurExisting}
+              onChange={(e) => setDomain(e.target.value)}
+              placeholder={t.domainPlaceholder}
+              className={cn("font-mono-code", blurExisting && "privacy-blur")}
+            />
+          </div>
 
           {/* Live DNS indicator */}
-          <div className="mt-1.5 min-h-[22px] text-[13px]">
-            {dnsLoading ? (
-              <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>{t.dnsChecking}</span>
-              </span>
-            ) : dns ? (
-              dns.status === "ok" ? (
-                <span className="inline-flex items-center gap-1.5 text-[var(--ok)]">
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                  <span>
-                    {t.dnsOk} ({privacyMode ? MASKED_IP : dns.expected_ip})
-                  </span>
+          {(dnsLoading || dns) && (
+            <div className="min-h-[22px] text-sm">
+              {dnsLoading ? (
+                <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>{t.dnsChecking}</span>
                 </span>
-              ) : dns.status === "mismatch" || dns.status === "missing" ? (
-                <div className="flex flex-wrap items-center gap-1.5 text-[var(--warn)]">
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                  <span>
-                    {dns.status === "missing" ? t.dnsMissing : t.dnsFixAction}
-                  </span>
-                  {dns.expected_ip && (
-                    <button
-                      type="button"
-                      onClick={() => handleCopyExpectedIp(dns.expected_ip)}
-                      title={t.copy}
-                      className="btn-transition inline-flex items-center gap-1 rounded-md border border-[var(--warn)]/40 bg-[var(--warn)]/10 px-1.5 py-0.5 font-mono-code text-[12px] text-[var(--text)] hover:border-[var(--warn)]"
-                    >
-                      <span>{privacyMode ? MASKED_IP : dns.expected_ip}</span>
-                      {copiedIp ? (
-                        <Check className="h-3 w-3 text-[var(--ok)]" />
-                      ) : (
-                        <Copy className="h-3 w-3 text-[var(--text-muted)]" />
-                      )}
-                    </button>
-                  )}
-                  {currentRecords && (
-                    <span className="text-[var(--text-muted)]">
-                      ({t.dnsCurrentPrefix}: {currentRecords})
+              ) : dns ? (
+                dns.status === "ok" ? (
+                  <span className="inline-flex items-center gap-1.5 text-success">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      {t.dnsOk} (
+                      <PrivacyValue value={dns.expected_ip} blurred={privacyMode} />)
                     </span>
-                  )}
-                </div>
-              ) : (
-                <span className="text-[var(--text-muted)]">
-                  {t.dnsNeedIp}
-                  {currentRecords ? ` (${currentRecords})` : ""}
-                </span>
-              )
-            ) : null}
-          </div>
+                  </span>
+                ) : dns.status === "mismatch" || dns.status === "missing" ? (
+                  <div className="flex flex-wrap items-center gap-2 text-warning">
+                    <AlertCircle className="h-[15px] w-[15px] shrink-0" />
+                    <span>
+                      {dns.status === "missing" ? t.dnsMissing : t.dnsFixAction}
+                    </span>
+                    {dns.expected_ip && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopyExpectedIp(dns.expected_ip)}
+                        title={t.copy}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm border border-warning/35 bg-warning/14 px-2 py-[3px] font-mono-code text-[13px] text-foreground transition-colors hover:border-warning"
+                      >
+                        <PrivacyValue value={dns.expected_ip} blurred={privacyMode} />
+                        {copiedIp ? (
+                          <Check className="h-3 w-3 text-success" />
+                        ) : (
+                          <Copy className="h-3 w-3 text-muted-foreground" />
+                        )}
+                      </button>
+                    )}
+                    {currentRecords && (
+                      <span className="text-[13px] text-muted-foreground">
+                        ({t.dnsCurrentPrefix}:{" "}
+                        <PrivacyValue value={currentRecords} blurred={privacyMode} />)
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <span className="text-[13px] text-muted-foreground">
+                    {t.dnsNeedIp}
+                    {currentRecords ? (
+                      <>
+                        {" ("}
+                        <PrivacyValue value={currentRecords} blurred={privacyMode} />
+                        {")"}
+                      </>
+                    ) : null}
+                  </span>
+                )
+              ) : null}
+            </div>
+          )}
         </div>
 
-        <div>
-          <label className="block text-[13px] font-medium text-[var(--text)]">
-            {t.upstreamLabel}
-          </label>
-          <div className="mt-1.5 flex gap-2">
-            <div className="inline-flex shrink-0 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg)] p-0.5">
+        <div className="flex flex-col gap-1.5">
+          <label className="text-sm font-medium text-foreground">{t.upstreamLabel}</label>
+          <div className="flex items-center gap-2">
+            <div className="inline-flex shrink-0 items-center rounded-lg bg-secondary p-1">
               {(["http", "https"] as const).map((proto) => (
                 <button
                   key={proto}
                   type="button"
                   onClick={() => setScheme(proto)}
-                  className="btn-transition rounded-lg px-2.5 py-1.5 font-mono-code text-[13px] font-medium"
-                  style={
+                  className={cn(
+                    "cursor-pointer rounded-md px-3 py-1.5 font-mono-code text-sm font-medium transition-colors",
                     scheme === proto
-                      ? { backgroundColor: "var(--accent)", color: "var(--accent-fg)" }
-                      : { color: "var(--text-muted)" }
-                  }
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
                 >
                   {proto}
                 </button>
               ))}
             </div>
-            <input
+            <Input
               type="text"
               required
-              value={maskExisting ? maskUpstream(upstream) : upstream}
-              readOnly={maskExisting}
+              value={upstream}
+              readOnly={blurExisting}
               onChange={(e) => handleUpstreamChange(e.target.value)}
               placeholder={t.upstreamPlaceholder}
-              className="min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 font-mono-code text-[15px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+              className={cn("font-mono-code", blurExisting && "privacy-blur")}
             />
           </div>
         </div>
 
         {/* Progressive disclosure: Advanced section */}
-        <div className="border-t border-[var(--border)] pt-3">
+        <div className="border-t border-border pt-6">
           <button
             type="button"
             onClick={() => setShowAdvanced((v) => !v)}
-            className="flex w-full items-center justify-between py-1 text-[14px] font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
+            className="flex w-full cursor-pointer items-center justify-between text-sm font-medium text-foreground transition-colors hover:text-foreground/80"
           >
             <span>{t.advancedToggle}</span>
             <ChevronDown
-              className={`h-4 w-4 transition-transform duration-150 ${
-                showAdvanced ? "rotate-180" : ""
-              }`}
+              className={cn(
+                "h-4 w-4 text-muted-foreground transition-transform duration-150",
+                showAdvanced && "rotate-180"
+              )}
             />
           </button>
 
           {showAdvanced && (
-            <div className="mt-3 space-y-4">
+            <div className="mt-5 flex flex-col gap-5">
               {scheme === "https" && (
                 <label className="flex cursor-pointer items-start gap-3">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={strictTls}
-                    onChange={(e) => setStrictTls(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+                    onCheckedChange={setStrictTls}
+                    className="mt-0.5"
                   />
-                  <div>
-                    <div className="text-[14px] font-medium text-[var(--text)]">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-sm font-medium text-foreground">
                       {t.strictTlsVerify}
-                    </div>
-                    <div className="text-[13px] text-[var(--text-muted)]">
+                    </span>
+                    <span className="text-[13px] leading-[19px] text-muted-foreground">
                       {t.strictTlsVerifyHint}
-                    </div>
+                    </span>
                   </div>
                 </label>
               )}
 
-              <div>
-                <label className="block text-[13px] font-medium text-[var(--text)]">
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium text-foreground">
                   {t.hostHeaderLabel}
                 </label>
-                <div className="mt-1.5 grid grid-cols-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-0.5">
+                <div className="flex rounded-lg bg-secondary p-1">
                   {(
                     [
                       ["preserve", t.hostPreserve],
@@ -333,12 +342,12 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
                       key={val}
                       type="button"
                       onClick={() => setHostMode(val)}
-                      className="btn-transition rounded-lg px-2.5 py-1.5 text-[13px] font-medium"
-                      style={
+                      className={cn(
+                        "flex-1 cursor-pointer rounded-md px-3 py-[7px] text-sm font-medium transition-colors",
                         hostMode === val
-                          ? { backgroundColor: "var(--surface-subtle)", color: "var(--text)" }
-                          : { color: "var(--text-muted)" }
-                      }
+                          ? "bg-background text-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
                     >
                       {label}
                     </button>
@@ -346,11 +355,11 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[13px] font-medium text-[var(--text)]">
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium text-foreground">
                   {t.http3SiteLabel}
                 </label>
-                <div className="mt-1.5 grid grid-cols-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-0.5">
+                <div className="flex rounded-lg bg-secondary p-1">
                   {(
                     [
                       ["inherit", t.http3Inherit],
@@ -362,12 +371,12 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
                       key={val}
                       type="button"
                       onClick={() => setHttp3Mode(val)}
-                      className="btn-transition rounded-lg px-2 py-1.5 text-[13px] font-medium"
-                      style={
+                      className={cn(
+                        "flex-1 cursor-pointer rounded-md px-3 py-[7px] text-sm font-medium transition-colors",
                         http3Mode === val
-                          ? { backgroundColor: "var(--surface-subtle)", color: "var(--text)" }
-                          : { color: "var(--text-muted)" }
-                      }
+                          ? "bg-background text-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
                     >
                       {label}
                     </button>
@@ -375,53 +384,59 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
                 </div>
               </div>
 
-              <label className="flex cursor-pointer items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={compression}
-                  onChange={(e) => setCompression(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
-                />
-                <div>
-                  <div className="text-[14px] font-medium text-[var(--text)]">
-                    {t.compressionLabel}
-                  </div>
-                  <div className="text-[13px] text-[var(--text-muted)]">{t.compressionHint}</div>
-                </div>
-              </label>
-
-              {!cleanStartsWithWww(domain) && (
+              <div className="flex flex-col gap-4">
                 <label className="flex cursor-pointer items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={redirectWww}
-                    onChange={(e) => {
-                      setRedirectWwwTouched(true);
-                      setRedirectWww(e.target.checked);
-                    }}
-                    className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+                  <Checkbox
+                    checked={compression}
+                    onCheckedChange={setCompression}
+                    className="mt-0.5"
                   />
-                  <div>
-                    <div className="text-[14px] font-medium text-[var(--text)]">
-                      {t.redirectWwwLabel}
-                    </div>
-                    <div className="text-[13px] text-[var(--text-muted)]">
-                      {t.redirectWwwHint}
-                    </div>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-sm font-medium text-foreground">
+                      {t.compressionLabel}
+                    </span>
+                    <span className="text-[13px] leading-[19px] text-muted-foreground">
+                      {t.compressionHint}
+                    </span>
                   </div>
                 </label>
-              )}
 
-              <div>
-                <label className="block text-[13px] font-medium text-[var(--text)]">
+                {!cleanStartsWithWww(domain) && (
+                  <label className="flex cursor-pointer items-start gap-3">
+                    <Checkbox
+                      checked={redirectWww}
+                      onCheckedChange={(checked) => {
+                        setRedirectWwwTouched(true);
+                        setRedirectWww(checked);
+                      }}
+                      className="mt-0.5"
+                    />
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-sm font-medium text-foreground">
+                        {t.redirectWwwLabel}
+                      </span>
+                      <span className="text-[13px] leading-[19px] text-muted-foreground">
+                        {t.redirectWwwHint}
+                      </span>
+                    </div>
+                  </label>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-sm font-medium text-foreground">
                   {t.customDirectivesLabel}
                 </label>
-                <textarea
+                <Textarea
                   rows={3}
                   value={customDirectives}
+                  readOnly={blurExisting && Boolean(customDirectives)}
                   onChange={(e) => setCustomDirectives(e.target.value)}
                   placeholder={t.customDirectivesPlaceholder}
-                  className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-mono-code text-[13px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                  className={cn(
+                    "font-mono-code text-[13px]",
+                    blurExisting && Boolean(customDirectives) && "privacy-blur"
+                  )}
                 />
               </div>
             </div>
@@ -429,8 +444,8 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
         </div>
 
         {error && (
-          <div className="rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3.5 py-2.5 text-[13px] text-[var(--danger)]">
-            {error}
+          <div className="rounded-xl bg-destructive/12 px-3.5 py-2.5 text-[13px] text-destructive">
+            <span className={cn(privacyMode && "privacy-blur")}>{error}</span>
           </div>
         )}
 
@@ -438,51 +453,39 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
           {site ? (
             confirmDelete ? (
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
+                <Button
+                  variant="destructive-solid"
+                  size="sm"
                   onClick={handleDelete}
                   disabled={saving}
-                  className="btn-transition rounded-xl bg-[var(--danger)] px-3 py-2 text-[13px] font-semibold text-white"
                 >
                   {t.delete}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmDelete(false)}
-                  className="text-[13px] text-[var(--text-muted)] hover:text-[var(--text)]"
-                >
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>
                   {t.cancel}
-                </button>
+                </Button>
               </div>
             ) : (
-              <button
-                type="button"
+              <Button
+                variant="destructive-ghost"
+                size="sm"
                 onClick={() => setConfirmDelete(true)}
-                className="btn-transition inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-[var(--danger)] hover:bg-[var(--danger)]/10"
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash2 className="h-[15px] w-[15px]" />
                 <span>{t.delete}</span>
-              </button>
+              </Button>
             )
           ) : (
             <div />
           )}
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="btn-transition rounded-xl px-4 py-2 text-[14px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-subtle)]"
-            >
+          <div className="flex items-center gap-2.5">
+            <Button variant="ghost" onClick={onClose}>
               {t.cancel}
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="btn-transition rounded-xl bg-[var(--accent)] px-5 py-2 text-[14px] font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-60"
-            >
+            </Button>
+            <Button type="submit" disabled={saving}>
               {saving ? t.saving : t.save}
-            </button>
+            </Button>
           </div>
         </div>
       </form>

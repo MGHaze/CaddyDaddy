@@ -11,6 +11,8 @@ import { SiteRow } from "./components/SiteRow";
 import { SiteSheet } from "./components/SiteSheet";
 import { TelegramSheet } from "./components/TelegramSheet";
 import { UpdateModal } from "./components/UpdateModal";
+import { Button } from "./components/ui/button";
+import { Input } from "./components/ui/input";
 
 type ActiveModal =
   | null
@@ -139,7 +141,7 @@ export default function App() {
 
   if (!auth || (auth.setup_completed && auth.authenticated && !workspaceLoaded && !error)) {
     return (
-      <div className="flex min-h-dvh items-center justify-center text-[15px] text-[var(--text-muted)]">
+      <div className="flex min-h-dvh items-center justify-center bg-background text-sm text-muted-foreground">
         {error ?? t.loading}
       </div>
     );
@@ -175,8 +177,13 @@ export default function App() {
       )
     : sites;
 
+  const githubUrl = system?.github_repo
+    ? `https://github.com/${system.github_repo}`
+    : "https://github.com/MGHaze/CaddyDaddy";
+  const hasUpdate = Boolean(updateInfo?.update_available && updateInfo.latest_version);
+
   return (
-    <div className="min-h-dvh bg-[var(--bg)] text-[var(--text)]">
+    <div className="min-h-dvh bg-background text-foreground">
       <Header
         system={system}
         updateInfo={updateInfo}
@@ -194,69 +201,65 @@ export default function App() {
         onLogout={handleLogout}
       />
 
-      <main className="mx-auto max-w-3xl px-4 py-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-[22px] font-bold tracking-tight text-[var(--text)]">
-            {t.sitesTitle}
+      <main className="mx-auto max-w-3xl px-4 pt-5 pb-10 sm:px-5 sm:pt-7">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-baseline gap-2.5">
+            <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.02em] text-foreground">
+              {t.sitesTitle}
+            </h1>
             {sites.length > 0 && (
-              <span className="ml-2 text-[15px] font-normal tabular text-[var(--text-muted)]">
+              <span className="text-[18px] leading-6 font-normal tabular text-muted-foreground">
                 {sites.length}
               </span>
             )}
-          </h1>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => setModal({ type: "site", site: null })}
-            className="btn-transition inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-[14px] font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)]"
-          >
+          <Button onClick={() => setModal({ type: "site", site: null })}>
             <Plus className="h-4 w-4" />
             <span>{t.addSite}</span>
-          </button>
+          </Button>
         </div>
 
         {sites.length > 3 && (
-          <div className="relative mt-4">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
-            <input
+          <div className="relative mt-5">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t.searchPlaceholder}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] py-2 pl-10 pr-3.5 text-[14px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+              className={privacyMode && query ? "pl-10 privacy-blur" : "pl-10"}
             />
           </div>
         )}
 
         {error && (
-          <div className="mt-4 rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-4 py-3 text-[13px] text-[var(--danger)]">
+          <div className="mt-5 rounded-xl bg-destructive/12 px-4 py-3 text-[13px] text-destructive">
             {error}
           </div>
         )}
 
-        <section className="mt-4 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
+        <section className="mt-4">
           {filteredSites.length === 0 ? (
-            <div className="px-6 py-14 text-center">
-              <h2 className="text-[16px] font-semibold text-[var(--text)]">{t.emptyTitle}</h2>
-              <p className="mx-auto mt-1.5 max-w-sm text-[14px] text-[var(--text-muted)]">
+            <div className="px-4 py-14 text-center">
+              <h2 className="text-[16px] font-semibold text-foreground">{t.emptyTitle}</h2>
+              <p className="mx-auto mt-1.5 max-w-sm text-sm text-muted-foreground">
                 {t.emptySubtitle}
               </p>
-              <button
-                type="button"
+              <Button
                 onClick={() => setModal({ type: "site", site: null })}
-                className="btn-transition mt-5 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-[14px] font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)]"
+                className="mt-5"
               >
                 <Plus className="h-4 w-4" />
                 <span>{t.addSite}</span>
-              </button>
+              </Button>
             </div>
           ) : (
-            <div className="divide-y divide-[var(--border)]">
-              {filteredSites.map((site, idx) => (
+            <div className="divide-y divide-border">
+              {filteredSites.map((site) => (
                 <SiteRow
                   key={site.id}
                   site={site}
-                  index={idx}
                   privacyMode={privacyMode}
                   checking={checkingId === site.id}
                   t={t}
@@ -269,17 +272,36 @@ export default function App() {
           )}
         </section>
 
-        <footer className="mt-6 flex items-center justify-between text-[13px] text-[var(--text-muted)]">
-          <span>
-            {t.brand} v{system?.version ?? auth.version}
-          </span>
-          <button
-            type="button"
-            onClick={() => setModal({ type: "update" })}
-            className="hover:text-[var(--text)]"
+        <footer className="mt-8 flex items-center justify-between gap-4 text-[13px] text-muted-foreground">
+          <a
+            href={githubUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="transition-colors hover:text-foreground"
           >
-            {t.checkUpdatesBtn}
-          </button>
+            {t.brand} v{system?.version ?? auth.version}
+          </a>
+
+          {hasUpdate && updateInfo?.latest_version ? (
+            <button
+              type="button"
+              onClick={() => setModal({ type: "update" })}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1 text-xs font-medium text-success transition-colors hover:bg-primary/25"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-success" />
+              <span>
+                {t.updateToAction} v{updateInfo.latest_version}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setModal({ type: "update" })}
+              className="cursor-pointer transition-colors hover:text-foreground"
+            >
+              {t.checkUpdatesFooter}
+            </button>
+          )}
         </footer>
       </main>
 
@@ -323,7 +345,6 @@ export default function App() {
           t={t}
           onClose={() => setModal(null)}
           onSaved={loadWorkspace}
-          onOpenUpdate={() => setModal({ type: "update" })}
         />
       )}
 

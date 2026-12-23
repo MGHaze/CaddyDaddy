@@ -1,9 +1,13 @@
 import { useState, type FormEvent } from "react";
-import { ArrowUpCircle, CheckCircle2, FileCode2, RefreshCw } from "lucide-react";
-import { api, type Site, type SystemStatus } from "../lib/api";
-import type { Dict } from "../lib/i18n";
-import { maskCaddyfile, MASKED_IP } from "../lib/privacy";
+import { CheckCircle2, FileCode2, RefreshCw } from "lucide-react";
+import { api, type Site, type SystemStatus } from "@/lib/api";
+import type { Dict } from "@/lib/i18n";
+import { maskCaddyfile } from "@/lib/privacy";
+import { cn } from "@/lib/utils";
 import { Sheet } from "./Sheet";
+import { Button } from "./ui/button";
+import { Checkbox } from "./ui/checkbox";
+import { Input } from "./ui/input";
 
 interface SettingsSheetProps {
   system: SystemStatus;
@@ -12,7 +16,6 @@ interface SettingsSheetProps {
   t: Dict;
   onClose: () => void;
   onSaved: () => void;
-  onOpenUpdate: () => void;
 }
 
 export function SettingsSheet({
@@ -22,7 +25,6 @@ export function SettingsSheet({
   t,
   onClose,
   onSaved,
-  onOpenUpdate,
 }: SettingsSheetProps) {
   const [vpsIp, setVpsIp] = useState(system.settings.vps_public_ip);
   const [panelDomain, setPanelDomain] = useState(system.settings.panel_domain);
@@ -105,149 +107,132 @@ export function SettingsSheet({
     }
   };
 
+  const blurIp = privacyMode && Boolean(vpsIp);
+  const blurDomain = privacyMode && Boolean(panelDomain);
+
   return (
-    <Sheet title={t.settingsTitle} onClose={onClose}>
-      <form onSubmit={submit} className="space-y-4">
-        <div>
-          <label className="block text-[13px] font-medium text-[var(--text)]">
-            {t.vpsIpLabel}
-          </label>
-          <div className="mt-1.5 flex gap-2">
-            <input
+    <Sheet title={t.settingsTitle} subtitle={t.settingsSubtitle} onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-6">
+        <div className="flex flex-col gap-1.5">
+          <label className="text-sm font-medium text-foreground">{t.vpsIpLabel}</label>
+          <div className="flex items-center gap-2">
+            <Input
               type="text"
-              value={privacyMode && vpsIp ? MASKED_IP : vpsIp}
-              readOnly={privacyMode && Boolean(vpsIp)}
+              value={vpsIp}
+              readOnly={blurIp}
               onChange={(e) => setVpsIp(e.target.value)}
               placeholder="203.0.113.10"
-              className="min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 font-mono-code text-[14px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+              className={cn("font-mono-code", blurIp && "privacy-blur")}
             />
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               onClick={detectIp}
               disabled={detecting}
-              className="btn-transition shrink-0 rounded-xl border border-[var(--border)] px-3 py-2 text-[13px] font-medium text-[var(--text)] hover:bg-[var(--surface-subtle)]"
+              className="h-10"
             >
               {detecting ? t.loading : t.detectIpBtn}
-            </button>
+            </Button>
           </div>
         </div>
 
-        <div>
-          <label className="block text-[13px] font-medium text-[var(--text)]">
-            {t.panelDomainLabel}
-          </label>
-          <input
+        <div className="flex flex-col gap-1.5">
+          <label className="text-sm font-medium text-foreground">{t.panelDomainLabel}</label>
+          <Input
             type="text"
-            value={privacyMode && panelDomain ? "panel.example" : panelDomain}
-            readOnly={privacyMode && Boolean(panelDomain)}
+            value={panelDomain}
+            readOnly={blurDomain}
             onChange={(e) => setPanelDomain(e.target.value)}
             placeholder={t.panelDomainPlaceholder}
-            className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 font-mono-code text-[14px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+            className={cn("font-mono-code", blurDomain && "privacy-blur")}
           />
-          <p className="mt-1 text-[13px] text-[var(--text-muted)]">{t.panelDomainHint}</p>
+          <p className="text-[13px] text-muted-foreground">{t.panelDomainHint}</p>
         </div>
 
-        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
-          <input
-            type="checkbox"
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-input p-3.5">
+          <Checkbox
             checked={disableHttp3}
-            onChange={(e) => setDisableHttp3(e.target.checked)}
-            className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+            onCheckedChange={setDisableHttp3}
+            className="mt-0.5"
           />
-          <div>
-            <div className="text-[14px] font-medium text-[var(--text)]">
-              {t.disableHttp3Global}
-            </div>
-            <div className="text-[13px] text-[var(--text-muted)]">{t.disableHttp3Hint}</div>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium text-foreground">{t.disableHttp3Global}</span>
+            <span className="text-[13px] leading-[19px] text-muted-foreground">
+              {t.disableHttp3Hint}
+            </span>
           </div>
         </label>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-[13px] font-medium text-[var(--text)]">
+        <div className="grid grid-cols-2 gap-3.5">
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-medium text-foreground">
               {t.monitorIntervalLabel}
             </label>
-            <input
+            <Input
               type="number"
               min={15}
               max={3600}
               value={intervalSecs}
               onChange={(e) => setIntervalSecs(Number(e.target.value))}
-              className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 tabular text-[14px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+              className="font-mono-code tabular"
             />
           </div>
-          <div>
-            <label className="block text-[13px] font-medium text-[var(--text)]">
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-medium text-foreground">
               {t.failureThresholdLabel}
             </label>
-            <input
+            <Input
               type="number"
               min={1}
               max={10}
               value={failureThreshold}
               onChange={(e) => setFailureThreshold(Number(e.target.value))}
-              className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 tabular text-[14px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+              className="font-mono-code tabular"
             />
           </div>
         </div>
 
-        <div className="space-y-2 border-t border-[var(--border)] pt-3">
-          <div className="text-[13px] font-medium text-[var(--text)]">{t.changePasswordTitle}</div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <input
+        <div className="flex flex-col gap-2.5">
+          <span className="text-sm font-medium text-foreground">{t.changePasswordTitle}</span>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Input
               type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               placeholder={t.currentPasswordPlaceholder}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-[14px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
             />
-            <input
+            <Input
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder={t.newPasswordPlaceholder}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-[14px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
             />
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3">
-          <button
-            type="button"
-            onClick={togglePreview}
-            className="btn-transition inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] px-3 py-1.5 text-[13px] font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
-          >
-            <FileCode2 className="h-4 w-4" />
-            <span>{t.caddyfilePreview}</span>
-          </button>
+        <div className="flex flex-col gap-2.5">
+          <span className="text-sm font-medium text-foreground">{t.caddyfileSectionTitle}</span>
+          <div className="grid grid-cols-2 gap-3">
+            <Button variant="secondary" onClick={togglePreview} className="w-full">
+              <FileCode2 className="h-[15px] w-[15px] text-muted-foreground" />
+              <span>{caddyfile !== null ? t.caddyfileHide : t.caddyfileOpen}</span>
+            </Button>
 
-          <button
-            type="button"
-            onClick={syncNow}
-            disabled={syncing}
-            className="btn-transition inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] px-3 py-1.5 text-[13px] font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
-          >
-            <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
-            <span>{t.syncNow}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenUpdate();
-            }}
-            className="btn-transition inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] px-3 py-1.5 text-[13px] font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
-          >
-            <ArrowUpCircle className="h-4 w-4" />
-            <span>
-              {t.checkUpdatesBtn} (v{system.version})
-            </span>
-          </button>
+            <Button
+              variant="secondary"
+              onClick={syncNow}
+              disabled={syncing}
+              className="w-full"
+            >
+              <RefreshCw
+                className={cn("h-[15px] w-[15px] text-muted-foreground", syncing && "animate-spin")}
+              />
+              <span>{t.syncNow}</span>
+            </Button>
+          </div>
         </div>
 
         {caddyfile !== null && (
-          <pre className="max-h-56 overflow-auto rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 font-mono-code text-[12px] leading-relaxed text-[var(--text)]">
+          <pre className="max-h-56 overflow-auto rounded-xl border border-border bg-background p-3.5 font-mono-code text-[12px] leading-relaxed text-foreground">
             <code>
               {privacyMode
                 ? maskCaddyfile(
@@ -262,33 +247,25 @@ export function SettingsSheet({
         )}
 
         {notice && (
-          <div className="flex items-center gap-2 rounded-xl border border-[var(--ok)]/40 bg-[var(--ok)]/10 px-3.5 py-2 text-[13px] text-[var(--ok)]">
+          <div className="flex items-center gap-2 rounded-xl bg-primary/12 px-3.5 py-2.5 text-[13px] text-success">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{notice}</span>
           </div>
         )}
 
         {error && (
-          <div className="rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3.5 py-2 text-[13px] text-[var(--danger)]">
+          <div className="rounded-xl bg-destructive/12 px-3.5 py-2.5 text-[13px] text-destructive">
             {error}
           </div>
         )}
 
-        <div className="flex justify-end gap-2 pt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn-transition rounded-xl px-4 py-2 text-[14px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-subtle)]"
-          >
+        <div className="flex items-center justify-end gap-2.5 pt-2">
+          <Button variant="ghost" onClick={onClose}>
             {t.cancel}
-          </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="btn-transition rounded-xl bg-[var(--accent)] px-5 py-2 text-[14px] font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-60"
-          >
+          </Button>
+          <Button type="submit" disabled={saving}>
             {saving ? t.saving : t.save}
-          </button>
+          </Button>
         </div>
       </form>
     </Sheet>
