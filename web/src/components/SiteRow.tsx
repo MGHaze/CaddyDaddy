@@ -85,7 +85,7 @@ export function SiteRow({
               target="_blank"
               rel="noopener noreferrer"
               title={t.openSite}
-              className="group inline-flex min-w-0 items-center gap-1 font-mono-code text-[15px] leading-[22px] font-medium text-foreground transition-colors hover:text-primary"
+              className="group inline-flex min-w-0 items-center gap-1 font-mono-code text-base leading-6 font-medium text-foreground transition-colors hover:text-primary"
             >
               <PrivacyValue value={site.domain} blurred={false} />
               <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-70 transition-all group-hover:translate-x-px group-hover:-translate-y-px group-hover:text-primary group-hover:opacity-100" />
@@ -94,7 +94,9 @@ export function SiteRow({
             <PrivacyValue
               value={site.domain}
               blurred={privacyMode}
-              className="text-[15px] leading-[22px] font-medium text-foreground"
+              revealable
+              revealTitle={t.privacyRevealHint}
+              className="text-base leading-6 font-medium text-foreground"
             />
           )}
 
@@ -115,6 +117,8 @@ export function SiteRow({
             value={host}
             suffix={port}
             blurred={privacyMode}
+            revealable
+            revealTitle={t.privacyRevealHint}
             className="text-sm text-muted-foreground"
           />
 

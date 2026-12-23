@@ -5,6 +5,7 @@ import { LogoMark } from "./LogoMark";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
+import { PasswordInput } from "./ui/password-input";
 
 interface SetupWizardProps {
   detectedIp: string | null;
@@ -98,8 +99,7 @@ export function SetupWizard({
 
             <div className="flex flex-col gap-1.5">
               <label className="text-sm font-medium text-foreground">{t.passwordLabel}</label>
-              <Input
-                type="password"
+              <PasswordInput
                 name="password"
                 autoComplete="new-password"
                 required
@@ -108,6 +108,8 @@ export function SetupWizard({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={t.passwordPlaceholder}
+                showLabel={t.showPassword}
+                hideLabel={t.hidePassword}
               />
             </div>
 
@@ -115,8 +117,7 @@ export function SetupWizard({
               <label className="text-sm font-medium text-foreground">
                 {t.passwordConfirmLabel}
               </label>
-              <Input
-                type="password"
+              <PasswordInput
                 name="confirm-password"
                 autoComplete="new-password"
                 required
@@ -124,6 +125,8 @@ export function SetupWizard({
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 placeholder="••••••••"
+                showLabel={t.showPassword}
+                hideLabel={t.hidePassword}
               />
             </div>
 

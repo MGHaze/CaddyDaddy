@@ -9,6 +9,7 @@ import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
+import { PasswordInput } from "./ui/password-input";
 
 interface TelegramSheetProps {
   settings: PublicSettings;
@@ -139,12 +140,13 @@ export function TelegramSheet({
             <div className="flex flex-col gap-3.5">
               <div className="flex flex-col gap-1.5">
                 <label className="text-sm font-medium text-foreground">{t.tgTokenLabel}</label>
-                <Input
-                  type="password"
+                <PasswordInput
                   required
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
                   placeholder={t.tgTokenPlaceholder}
+                  showLabel={t.showPassword}
+                  hideLabel={t.hidePassword}
                   className="font-mono-code"
                 />
               </div>
@@ -185,6 +187,8 @@ export function TelegramSheet({
                       prefix="ID: "
                       value={settings.telegram_chat_id}
                       blurred={privacyMode}
+                      revealable
+                      revealTitle={t.privacyRevealHint}
                       className="text-[13px] text-muted-foreground"
                     />
                   )}
@@ -217,11 +221,12 @@ export function TelegramSheet({
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
                 <label className="text-sm font-medium text-foreground">{t.tgTokenLabel}</label>
-                <Input
-                  type="password"
+                <PasswordInput
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
                   placeholder={isConnected ? "••••••••••" : t.tgTokenPlaceholder}
+                  showLabel={t.showPassword}
+                  hideLabel={t.hidePassword}
                   className="font-mono-code"
                 />
               </div>

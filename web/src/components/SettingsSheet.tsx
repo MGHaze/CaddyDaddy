@@ -8,6 +8,30 @@ import { Sheet } from "./Sheet";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
+import { PasswordInput } from "./ui/password-input";
+
+const PRIVACY_CADDY_TOKEN_RE =
+  /((?:www\.)?(?:site-\d+|panel)\.example|\b(?:\d{1,3}\.){3}\d{1,3}\b)/g;
+
+function renderBlurredCaddyfile(masked: string) {
+  return masked.split("\n").map((line, lineIdx) => (
+    <div key={lineIdx}>
+      {line
+        ? line.split(PRIVACY_CADDY_TOKEN_RE).map((part, i) => {
+            const isMaskedToken =
+              i % 2 === 1 && part !== "127.0.0.1";
+            return isMaskedToken ? (
+              <span key={i} className="privacy-blur">
+                {part}
+              </span>
+            ) : (
+              <span key={i}>{part}</span>
+            );
+          })
+        : " "}
+    </div>
+  ));
+}
 
 interface SettingsSheetProps {
   system: SystemStatus;
@@ -194,17 +218,19 @@ export function SettingsSheet({
         <div className="flex flex-col gap-2.5">
           <span className="text-sm font-medium text-foreground">{t.changePasswordTitle}</span>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input
-              type="password"
+            <PasswordInput
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               placeholder={t.currentPasswordPlaceholder}
+              showLabel={t.showPassword}
+              hideLabel={t.hidePassword}
             />
-            <Input
-              type="password"
+            <PasswordInput
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder={t.newPasswordPlaceholder}
+              showLabel={t.showPassword}
+              hideLabel={t.hidePassword}
             />
           </div>
         </div>
@@ -235,11 +261,13 @@ export function SettingsSheet({
           <pre className="max-h-56 overflow-auto rounded-xl border border-border bg-background p-3.5 font-mono-code text-[12px] leading-relaxed text-foreground">
             <code>
               {privacyMode
-                ? maskCaddyfile(
-                    caddyfile,
-                    sites,
-                    system.settings.panel_domain,
-                    system.settings.vps_public_ip
+                ? renderBlurredCaddyfile(
+                    maskCaddyfile(
+                      caddyfile,
+                      sites,
+                      system.settings.panel_domain,
+                      system.settings.vps_public_ip
+                    )
                   )
                 : caddyfile}
             </code>

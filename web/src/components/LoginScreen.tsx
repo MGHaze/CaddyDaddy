@@ -3,7 +3,7 @@ import { api } from "@/lib/api";
 import type { Dict, Lang } from "@/lib/i18n";
 import { LogoMark } from "./LogoMark";
 import { Button } from "./ui/button";
-import { Input } from "./ui/input";
+import { PasswordInput } from "./ui/password-input";
 
 interface LoginScreenProps {
   lang: Lang;
@@ -70,8 +70,7 @@ export function LoginScreen({ lang, t, onToggleLang, onSuccess }: LoginScreenPro
               aria-hidden="true"
               className="sr-only"
             />
-            <Input
-              type="password"
+            <PasswordInput
               name="password"
               autoComplete="current-password"
               required
@@ -79,6 +78,8 @@ export function LoginScreen({ lang, t, onToggleLang, onSuccess }: LoginScreenPro
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={t.passwordLabel}
+              showLabel={t.showPassword}
+              hideLabel={t.hidePassword}
             />
 
             {error && (

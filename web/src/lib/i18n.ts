@@ -27,6 +27,8 @@ const dict = {
     passwordPlaceholder: "Минимум 6 символов",
     passwordConfirmLabel: "Повторите пароль",
     passwordMismatch: "Пароли не совпадают",
+    showPassword: "Показать",
+    hidePassword: "Скрыть",
     vpsIpLabel: "IP этого VPS",
     vpsIpHint: "Для проверки DNS и сниппетов Origin",
     setupDomainLabel: "Домен (необязательно)",
@@ -56,6 +58,7 @@ const dict = {
     moreMenuLabel: "Дополнительное меню",
     privacyOn: "Режим приватности включён",
     privacyOff: "Скрыть IP и домены для скриншотов",
+    privacyRevealHint: "Нажмите, чтобы показать или скрыть",
 
     // Sites list
     sitesTitle: "Сайты",
@@ -198,6 +201,8 @@ const dict = {
     passwordPlaceholder: "At least 6 characters",
     passwordConfirmLabel: "Confirm password",
     passwordMismatch: "Passwords do not match",
+    showPassword: "Show",
+    hidePassword: "Hide",
     vpsIpLabel: "This VPS public IP",
     vpsIpHint: "Used for DNS checks and origin snippets",
     setupDomainLabel: "Domain (optional)",
@@ -227,6 +232,7 @@ const dict = {
     moreMenuLabel: "More options",
     privacyOn: "Privacy mode on",
     privacyOff: "Hide IPs & domains for screenshots",
+    privacyRevealHint: "Click to reveal or blur",
 
     // Sites list
     sitesTitle: "Sites",

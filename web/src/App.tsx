@@ -204,11 +204,11 @@ export default function App() {
       <main className="mx-auto max-w-3xl px-4 pt-5 pb-10 sm:px-5 sm:pt-7">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-baseline gap-2.5">
-            <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.02em] text-foreground">
+            <h1 className="text-xl leading-7 font-semibold tracking-[-0.02em] text-foreground">
               {t.sitesTitle}
             </h1>
             {sites.length > 0 && (
-              <span className="text-[18px] leading-6 font-normal tabular text-muted-foreground">
+              <span className="text-xl leading-7 font-normal tabular text-muted-foreground">
                 {sites.length}
               </span>
             )}
