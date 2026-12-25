@@ -4,7 +4,7 @@ import { api, type Site, type SystemStatus } from "@/lib/api";
 import type { Dict } from "@/lib/i18n";
 import { maskCaddyfile } from "@/lib/privacy";
 import { cn } from "@/lib/utils";
-import { PrivacyInput } from "./PrivacyValue";
+import { PrivacyInput, PrivacyValue } from "./PrivacyValue";
 import { Sheet } from "./Sheet";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
@@ -300,7 +300,13 @@ export function SettingsSheet({
 
         {error && (
           <div className="rounded-xl bg-destructive/12 px-3.5 py-2.5 text-[13px] text-destructive">
-            {error}
+            <PrivacyValue
+              value={error}
+              blurred={privacyMode}
+              revealTitle={t.privacyRevealHint}
+              className="font-sans"
+              valueClassName="whitespace-normal break-words"
+            />
           </div>
         )}
 

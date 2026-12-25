@@ -1,8 +1,10 @@
 use std::collections::HashSet;
 use std::path::Path;
+use std::sync::Arc;
 use anyhow::{anyhow, Context, Result};
 use reqwest::Client;
 use serde::Serialize;
+use tokio::sync::Mutex;
 
 use crate::caddy::render::{render_all, RenderedConfig};
 use crate::config::AppConfig;
@@ -20,6 +22,7 @@ pub struct CaddyStatus {
 pub struct CaddyManager {
     client: Client,
     config: AppConfig,
+    sync_lock: Arc<Mutex<()>>,
 }
 
 impl CaddyManager {
@@ -27,7 +30,11 @@ impl CaddyManager {
         let client = Client::builder()
             .timeout(std::time::Duration::from_secs(10))
             .build()?;
-        Ok(Self { client, config })
+        Ok(Self {
+            client,
+            config,
+            sync_lock: Arc::new(Mutex::new(())),
+        })
     }
 
     pub async fn status(&self) -> CaddyStatus {
@@ -64,6 +71,7 @@ impl CaddyManager {
     }
 
     pub async fn sync(&self, sites: &[Site], settings: &AppSettings) -> Result<RenderedConfig> {
+        let _guard = self.sync_lock.lock().await;
         let sites_dir = self.config.sites_dir();
         let custom_path = self.config.custom_caddy_path();
         std::fs::create_dir_all(&sites_dir)
@@ -87,7 +95,7 @@ impl CaddyManager {
         );
 
         if !self.config.mock_caddy {
-            self.validate_via_api(&rendered.combined_caddyfile).await?;
+            self.validate_via_api(&rendered).await?;
         }
 
         // Write files atomically on disk as persistent source of truth
@@ -111,44 +119,46 @@ impl CaddyManager {
         }
 
         if !self.config.mock_caddy {
-            self.load_via_api(&rendered.combined_caddyfile).await?;
+            self.load_via_api(&rendered).await?;
         }
 
         Ok(rendered)
     }
 
-    async fn validate_via_api(&self, caddyfile: &str) -> Result<()> {
+    async fn validate_via_api(&self, rendered: &RenderedConfig) -> Result<()> {
         let url = format!("{}/adapt", self.config.caddy_admin_url.trim_end_matches('/'));
         let resp = self
             .client
             .post(&url)
             .header("Content-Type", "text/caddyfile")
-            .body(caddyfile.to_string())
+            .body(rendered.combined_caddyfile.clone())
             .send()
             .await
             .with_context(|| format!("failed to reach Caddy Admin API at {url}"))?;
 
         if !resp.status().is_success() {
             let body = resp.text().await.unwrap_or_default();
-            return Err(anyhow!("Caddyfile validation failed: {}", extract_caddy_err(&body)));
+            let msg = rendered.format_caddy_error(&extract_caddy_err(&body));
+            return Err(anyhow!("Caddyfile validation failed: {msg}"));
         }
         Ok(())
     }
 
-    async fn load_via_api(&self, caddyfile: &str) -> Result<()> {
+    async fn load_via_api(&self, rendered: &RenderedConfig) -> Result<()> {
         let url = format!("{}/load", self.config.caddy_admin_url.trim_end_matches('/'));
         let resp = self
             .client
             .post(&url)
             .header("Content-Type", "text/caddyfile")
-            .body(caddyfile.to_string())
+            .body(rendered.combined_caddyfile.clone())
             .send()
             .await
             .with_context(|| format!("failed to reload Caddy via {url}"))?;
 
         if !resp.status().is_success() {
             let body = resp.text().await.unwrap_or_default();
-            return Err(anyhow!("Caddy reload failed: {}", extract_caddy_err(&body)));
+            let msg = rendered.format_caddy_error(&extract_caddy_err(&body));
+            return Err(anyhow!("Caddy reload failed: {msg}"));
         }
         Ok(())
     }

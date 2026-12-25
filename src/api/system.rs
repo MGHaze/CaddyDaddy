@@ -52,14 +52,30 @@ pub async fn status(
     }))
 }
 
+pub(crate) fn normalize_panel_domain(raw: &str) -> Result<String, ApiError> {
+    let clean = raw
+        .trim()
+        .trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .trim_end_matches('/')
+        .to_lowercase();
+    if !clean.is_empty()
+        && (clean.contains(char::is_whitespace)
+            || clean.contains('/')
+            || clean.contains('{')
+            || clean.contains('}'))
+    {
+        return Err(ApiError::bad_request("invalid panel domain"));
+    }
+    Ok(clean)
+}
+
 pub async fn update_settings(
     _auth: AuthSession,
     State(state): State<AppState>,
     Json(req): Json<UpdateSettingsRequest>,
 ) -> Result<Json<PublicSettings>, ApiError> {
-    let mut caddy_needs_sync = false;
-
-    if let Some(new_pw) = req.new_password.as_deref().filter(|s| !s.is_empty()) {
+    let new_pw_hash = if let Some(new_pw) = req.new_password.as_deref().filter(|s| !s.is_empty()) {
         if new_pw.len() < 6 {
             return Err(ApiError::bad_request(
                 "new password must be at least 6 characters",
@@ -76,29 +92,53 @@ pub async fn update_settings(
         if !verify_password(cur_pw, &stored_hash) {
             return Err(ApiError::unauthorized("current password is incorrect"));
         }
-        let new_hash = hash_password(new_pw)?;
-        state.store.set_setting("admin_password_hash", &new_hash)?;
+        Some(hash_password(new_pw)?)
+    } else {
+        None
+    };
+
+    let mut candidate = state.store.load_settings()?;
+    let mut caddy_needs_sync = false;
+
+    let clean_domain = match req.panel_domain {
+        Some(domain) => {
+            let clean = normalize_panel_domain(&domain)?;
+            candidate.panel_domain = clean.clone();
+            caddy_needs_sync = true;
+            Some(clean)
+        }
+        None => None,
+    };
+    if let Some(disable_h3) = req.global_disable_http3 {
+        candidate.global_disable_http3 = disable_h3;
+        caddy_needs_sync = true;
     }
 
+    // Validate & apply Caddy config BEFORE mutating SQLite so a broken custom.caddy
+    // or invalid panel domain never leaves DB and Caddy out of sync.
+    if caddy_needs_sync {
+        let all_sites = state.store.with_conn(sites::list_sites)?;
+        state
+            .caddy
+            .sync(&all_sites, &candidate)
+            .await
+            .map_err(|e| ApiError::bad_request(e.to_string()))?;
+    }
+
+    if let Some(new_hash) = new_pw_hash {
+        state.store.set_setting("admin_password_hash", &new_hash)?;
+    }
     if let Some(ip) = req.vps_public_ip {
         state.store.set_setting("vps_public_ip", ip.trim())?;
     }
-    if let Some(domain) = req.panel_domain {
-        let clean = domain
-            .trim()
-            .trim_start_matches("https://")
-            .trim_start_matches("http://")
-            .trim_end_matches('/')
-            .to_lowercase();
+    if let Some(clean) = clean_domain {
         state.store.set_setting("panel_domain", &clean)?;
-        caddy_needs_sync = true;
     }
     if let Some(disable_h3) = req.global_disable_http3 {
         state.store.set_setting(
             "global_disable_http3",
             if disable_h3 { "true" } else { "false" },
         )?;
-        caddy_needs_sync = true;
     }
     if let Some(interval) = req.monitor_interval_secs {
         let clamped = interval.clamp(15, 3600);
@@ -120,15 +160,6 @@ pub async fn update_settings(
     }
 
     let updated = state.store.load_settings()?;
-    if caddy_needs_sync {
-        let all_sites = state.store.with_conn(sites::list_sites)?;
-        state
-            .caddy
-            .sync(&all_sites, &updated)
-            .await
-            .map_err(|e| ApiError::bad_request(e.to_string()))?;
-    }
-
     Ok(Json(PublicSettings::from(&updated)))
 }
 

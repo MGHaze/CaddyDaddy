@@ -10,7 +10,7 @@ use axum_extra::extract::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::api::ApiError;
+use crate::api::{system::normalize_panel_domain, ApiError};
 use crate::auth::{
     generate_session_token, hash_password, hash_token, verify_password, SESSION_COOKIE_NAME,
     SESSION_TTL_DAYS,
@@ -98,13 +98,7 @@ pub async fn setup(
         ));
     }
 
-    let panel_domain = req
-        .panel_domain
-        .trim()
-        .trim_start_matches("https://")
-        .trim_start_matches("http://")
-        .trim_end_matches('/')
-        .to_lowercase();
+    let panel_domain = normalize_panel_domain(&req.panel_domain)?;
 
     let ip = if !req.vps_public_ip.trim().is_empty() {
         req.vps_public_ip.trim().to_string()
