@@ -1,6 +1,22 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { AlertCircle, Check, CheckCircle2, ChevronDown, Copy, Loader2, Trash2 } from "lucide-react";
-import { api, type DnsCheckResult, type Site, type SiteInput } from "@/lib/api";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Loader2,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
+import {
+  api,
+  type DnsCheckResult,
+  type PageSampleResult,
+  type Site,
+  type SiteInput,
+} from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import type { Dict } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -8,6 +24,39 @@ import { PrivacyInput, PrivacyTextarea, PrivacyValue } from "./PrivacyValue";
 import { Sheet } from "./Sheet";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
+import { Input } from "./ui/input";
+
+function highlightKeyword(text: string, keyword: string): ReactNode {
+  const kw = keyword.trim();
+  if (!kw) return text;
+  const lowerText = text.toLowerCase();
+  const lowerKw = kw.toLowerCase();
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  let hits = 0;
+
+  while (cursor < text.length && hits < 25) {
+    const idx = lowerText.indexOf(lowerKw, cursor);
+    if (idx === -1) break;
+    if (idx > cursor) {
+      parts.push(<span key={`t-${cursor}`}>{text.slice(cursor, idx)}</span>);
+    }
+    parts.push(
+      <mark
+        key={`m-${idx}`}
+        className="rounded-xs bg-primary/25 px-0.5 text-success"
+      >
+        {text.slice(idx, idx + kw.length)}
+      </mark>
+    );
+    cursor = idx + kw.length;
+    hits += 1;
+  }
+  if (cursor < text.length) {
+    parts.push(<span key={`t-${cursor}`}>{text.slice(cursor)}</span>);
+  }
+  return parts.length > 0 ? parts : text;
+}
 
 interface SiteSheetProps {
   site: Site | null;
@@ -51,6 +100,19 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
   const [http3Mode, setHttp3Mode] = useState<"inherit" | "disable" | "enable">(
     site?.disable_http3 === true ? "disable" : site?.disable_http3 === false ? "enable" : "inherit"
   );
+  const [enableContentCheck, setEnableContentCheck] = useState(
+    Boolean(site && site.health_check_keyword.trim() !== "")
+  );
+  const [healthCheckPath, setHealthCheckPath] = useState(site?.health_check_path || "/");
+  const [healthCheckKeyword, setHealthCheckKeyword] = useState(
+    site?.health_check_keyword ?? ""
+  );
+  const [sample, setSample] = useState<PageSampleResult | null>(null);
+  const [sampleLoading, setSampleLoading] = useState(false);
+  const [sampleError, setSampleError] = useState<string | null>(null);
+  const [showRawHtml, setShowRawHtml] = useState(false);
+  const [revealHtml, setRevealHtml] = useState(false);
+
   const [customDirectives, setCustomDirectives] = useState(site?.custom_directives ?? "");
   const [showAdvanced, setShowAdvanced] = useState(
     Boolean(
@@ -58,6 +120,7 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
         (!site.tls_insecure_skip_verify ||
           site.pass_host_header === "upstream" ||
           site.disable_http3 !== null ||
+          site.health_check_keyword.trim() !== "" ||
           site.custom_directives.trim() !== "")
     )
   );
@@ -129,6 +192,36 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
     }
   };
 
+  useEffect(() => {
+    if (!privacyMode) setRevealHtml(false);
+  }, [privacyMode]);
+
+  const handleFetchSample = async () => {
+    if (!upstream.trim()) return;
+    setSampleLoading(true);
+    setSampleError(null);
+    try {
+      const res = await api.fetchSiteSample({
+        domain: domain.trim(),
+        upstream: upstream.trim(),
+        upstream_scheme: scheme,
+        tls_insecure_skip_verify: scheme === "https" ? !strictTls : false,
+        pass_host_header: hostMode,
+        health_check_path: healthCheckPath.trim() || "/",
+      });
+      setSample(res);
+      setHealthCheckPath(res.path);
+      if (res.suggestions.length === 0) {
+        setShowRawHtml(true);
+      }
+    } catch (err) {
+      setSample(null);
+      setSampleError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSampleLoading(false);
+    }
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -144,6 +237,8 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
         http3Mode === "inherit" ? null : http3Mode === "disable" ? true : false,
       enable_compression: compression,
       redirect_www: cleanStartsWithWww(domain) ? false : redirectWww,
+      health_check_path: enableContentCheck ? healthCheckPath.trim() || "/" : "/",
+      health_check_keyword: enableContentCheck ? healthCheckKeyword.trim() : "",
       custom_directives: customDirectives,
     };
 
@@ -444,6 +539,227 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
                     </div>
                   </label>
                 )}
+
+                <div className="flex flex-col gap-3">
+                  <label className="flex cursor-pointer items-start gap-3">
+                    <Checkbox
+                      checked={enableContentCheck}
+                      onCheckedChange={setEnableContentCheck}
+                      className="mt-0.5"
+                    />
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-sm font-medium text-foreground">
+                        {t.contentCheckLabel}
+                      </span>
+                      <span className="text-[13px] leading-[19px] text-muted-foreground">
+                        {t.contentCheckHint}
+                      </span>
+                    </div>
+                  </label>
+
+                  {enableContentCheck && (
+                    <div className="flex flex-col gap-3.5 rounded-xl bg-input p-3.5">
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[104px_1fr]">
+                        <div className="flex flex-col gap-1.5">
+                          <label className="text-xs font-medium text-muted-foreground">
+                            {t.contentCheckPathLabel}
+                          </label>
+                          <Input
+                            type="text"
+                            value={healthCheckPath}
+                            onChange={(e) => setHealthCheckPath(e.target.value)}
+                            placeholder="/"
+                            className="h-9 bg-background font-mono-code text-[13px]"
+                          />
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                          <label className="text-xs font-medium text-muted-foreground">
+                            {t.contentCheckKeywordLabel}
+                          </label>
+                          <PrivacyInput
+                            type="text"
+                            required={enableContentCheck}
+                            value={healthCheckKeyword}
+                            blurred={blurExisting && Boolean(site?.health_check_keyword)}
+                            revealTitle={t.privacyRevealHint}
+                            hideTitle={t.hidePassword}
+                            onChange={(e) => setHealthCheckKeyword(e.target.value)}
+                            placeholder={t.contentCheckKeywordPlaceholder}
+                            className="h-9 bg-background text-[13px]"
+                          />
+                        </div>
+                      </div>
+
+                      <p className="text-xs leading-[18px] text-muted-foreground">
+                        {t.contentCheckStableHint}
+                      </p>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={handleFetchSample}
+                          disabled={sampleLoading || !upstream.trim()}
+                        >
+                          {sampleLoading ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              <span>{t.contentCheckFetching}</span>
+                            </>
+                          ) : (
+                            <>
+                              <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" />
+                              <span>{t.contentCheckFetchBtn}</span>
+                            </>
+                          )}
+                        </Button>
+
+                        {sample && (
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1.5 text-xs font-medium tabular",
+                              sample.http_code < 400 ? "text-success" : "text-destructive"
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "h-1.5 w-1.5 rounded-full",
+                                sample.http_code < 400 ? "bg-success" : "bg-destructive"
+                              )}
+                            />
+                            HTTP {sample.http_code} · {sample.latency_ms} ms
+                          </span>
+                        )}
+                      </div>
+
+                      {sampleError && (
+                        <div className="rounded-lg bg-destructive/12 px-3 py-2 text-xs text-destructive">
+                          <PrivacyValue
+                            value={sampleError}
+                            blurred={privacyMode}
+                            revealTitle={t.privacyRevealHint}
+                            className="font-sans"
+                            valueClassName="whitespace-normal break-words"
+                          />
+                        </div>
+                      )}
+
+                      {sample && (
+                        <>
+                          {sample.suggestions.length > 0 && (
+                            <div className="flex flex-col gap-1.5">
+                              <span className="text-xs text-muted-foreground">
+                                {t.contentCheckSuggestions}
+                              </span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {sample.suggestions.map((s, idx) => {
+                                  const active =
+                                    healthCheckKeyword.trim().toLowerCase() ===
+                                    s.text.toLowerCase();
+                                  return (
+                                    <button
+                                      key={idx}
+                                      type="button"
+                                      onClick={() => setHealthCheckKeyword(s.text)}
+                                      className={cn(
+                                        "inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors",
+                                        active
+                                          ? "bg-primary/15 text-success"
+                                          : "bg-secondary text-foreground hover:bg-secondary/80"
+                                      )}
+                                    >
+                                      <span className="shrink-0 font-mono-code text-[10px] text-muted-foreground">
+                                        {s.source}
+                                      </span>
+                                      <span
+                                        className={cn(
+                                          "truncate",
+                                          privacyMode && "privacy-blur"
+                                        )}
+                                      >
+                                        {s.text}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="overflow-hidden rounded-xl border border-border bg-background">
+                            <button
+                              type="button"
+                              onClick={() => setShowRawHtml((v) => !v)}
+                              className={cn(
+                                "flex w-full cursor-pointer items-center justify-between gap-2 bg-input px-3 py-2 text-xs text-muted-foreground transition-colors hover:text-foreground",
+                                showRawHtml && "border-b border-border"
+                              )}
+                            >
+                              <span className="inline-flex items-center gap-1 font-medium">
+                                {showRawHtml ? (
+                                  <ChevronDown className="h-3.5 w-3.5" />
+                                ) : (
+                                  <ChevronRight className="h-3.5 w-3.5" />
+                                )}
+                                <span>
+                                  {t.contentCheckHtmlLabel}
+                                  {sample.truncated
+                                    ? ` (${t.contentCheckHtmlTruncated})`
+                                    : ""}
+                                </span>
+                              </span>
+
+                              {healthCheckKeyword.trim() && (
+                                <span
+                                  className={cn(
+                                    "inline-flex shrink-0 items-center gap-1 font-medium",
+                                    sample.sample
+                                      .toLowerCase()
+                                      .includes(healthCheckKeyword.trim().toLowerCase())
+                                      ? "text-success"
+                                      : "text-warning"
+                                  )}
+                                >
+                                  {sample.sample
+                                    .toLowerCase()
+                                    .includes(healthCheckKeyword.trim().toLowerCase()) ? (
+                                    <>
+                                      <Check className="h-3.5 w-3.5" />
+                                      <span>{t.contentCheckMatched}</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <AlertCircle className="h-3.5 w-3.5" />
+                                      <span>{t.contentCheckNotMatched}</span>
+                                    </>
+                                  )}
+                                </span>
+                              )}
+                            </button>
+
+                            {showRawHtml && (
+                              <pre
+                                onClick={
+                                  privacyMode ? () => setRevealHtml((v) => !v) : undefined
+                                }
+                                title={privacyMode ? t.privacyRevealHint : undefined}
+                                className={cn(
+                                  "max-h-44 overflow-auto p-3 font-mono-code text-[11px] leading-relaxed text-muted-foreground",
+                                  privacyMode && "cursor-pointer",
+                                  privacyMode && !revealHtml && "privacy-blur"
+                                )}
+                              >
+                                {sample.sample
+                                  ? highlightKeyword(sample.sample, healthCheckKeyword)
+                                  : t.contentCheckEmptyHtml}
+                              </pre>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="flex flex-col gap-1.5">

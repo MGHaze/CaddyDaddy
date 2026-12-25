@@ -125,6 +125,8 @@ mod tests {
                         disable_http3: None,
                         enable_compression: true,
                         redirect_www: None,
+                        health_check_path: "/".into(),
+                        health_check_keyword: "".into(),
                         custom_directives: "".into(),
                     },
                 )

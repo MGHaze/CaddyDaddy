@@ -16,6 +16,8 @@ pub struct Site {
     pub disable_http3: Option<bool>,
     pub enable_compression: bool,
     pub redirect_www: bool,
+    pub health_check_path: String,
+    pub health_check_keyword: String,
     pub custom_directives: String,
     pub extra_json: String,
     pub last_status: String,
@@ -49,6 +51,10 @@ pub struct SiteInput {
     pub enable_compression: bool,
     #[serde(default)]
     pub redirect_www: Option<bool>,
+    #[serde(default = "default_root_path")]
+    pub health_check_path: String,
+    #[serde(default)]
+    pub health_check_keyword: String,
     #[serde(default)]
     pub custom_directives: String,
 }
@@ -61,6 +67,9 @@ fn default_http() -> String {
 }
 fn default_preserve() -> String {
     "preserve".to_string()
+}
+fn default_root_path() -> String {
+    "/".to_string()
 }
 
 impl SiteInput {
@@ -108,8 +117,29 @@ impl SiteInput {
             return Err(anyhow!("pass_host_header must be 'preserve' or 'upstream'"));
         }
 
+        self.health_check_path = normalize_health_check_path(&self.health_check_path)?;
+        self.health_check_keyword = self.health_check_keyword.trim().to_string();
+        if self.health_check_keyword.chars().count() > 200 {
+            return Err(anyhow!("health_check_keyword must be at most 200 characters"));
+        }
+
         self.custom_directives = self.custom_directives.trim().to_string();
         Ok(self)
+    }
+}
+
+pub fn normalize_health_check_path(raw: &str) -> Result<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok("/".to_string());
+    }
+    if trimmed.contains(char::is_whitespace) || trimmed.chars().any(|c| c.is_control()) {
+        return Err(anyhow!("invalid health check path"));
+    }
+    if trimmed.starts_with('/') {
+        Ok(trimmed.to_string())
+    } else {
+        Ok(format!("/{trimmed}"))
     }
 }
 
@@ -137,25 +167,28 @@ fn row_to_site(row: &Row<'_>) -> rusqlite::Result<Site> {
         disable_http3: disable_http3.map(|v| v != 0),
         enable_compression: row.get::<_, i64>(8)? != 0,
         redirect_www: row.get::<_, i64>(9)? != 0,
-        custom_directives: row.get(10)?,
-        extra_json: row.get(11)?,
-        last_status: row.get(12)?,
-        last_http_code: row.get(13)?,
-        last_latency_ms: row.get(14)?,
-        consecutive_failures: row.get::<_, i64>(15)? as u32,
-        down_since: row.get(16)?,
-        ssl_expires_at: row.get(17)?,
-        ssl_status: row.get(18)?,
-        ssl_alert_sent: row.get::<_, i64>(19)? != 0,
-        last_checked_at: row.get(20)?,
-        created_at: row.get(21)?,
-        updated_at: row.get(22)?,
+        health_check_path: row.get(10)?,
+        health_check_keyword: row.get(11)?,
+        custom_directives: row.get(12)?,
+        extra_json: row.get(13)?,
+        last_status: row.get(14)?,
+        last_http_code: row.get(15)?,
+        last_latency_ms: row.get(16)?,
+        consecutive_failures: row.get::<_, i64>(17)? as u32,
+        down_since: row.get(18)?,
+        ssl_expires_at: row.get(19)?,
+        ssl_status: row.get(20)?,
+        ssl_alert_sent: row.get::<_, i64>(21)? != 0,
+        last_checked_at: row.get(22)?,
+        created_at: row.get(23)?,
+        updated_at: row.get(24)?,
     })
 }
 
 const SELECT_COLS: &str = r#"
     id, domain, upstream, enabled, upstream_scheme, tls_insecure_skip_verify,
-    pass_host_header, disable_http3, enable_compression, redirect_www, custom_directives,
+    pass_host_header, disable_http3, enable_compression, redirect_www,
+    health_check_path, health_check_keyword, custom_directives,
     extra_json, last_status, last_http_code, last_latency_ms, consecutive_failures,
     down_since, ssl_expires_at, ssl_status, ssl_alert_sent, last_checked_at,
     created_at, updated_at
@@ -198,9 +231,10 @@ pub fn create_site(conn: &Connection, input: SiteInput) -> Result<Site> {
         r#"
         INSERT INTO sites (
             id, domain, upstream, enabled, upstream_scheme, tls_insecure_skip_verify,
-            pass_host_header, disable_http3, enable_compression, redirect_www, custom_directives,
+            pass_host_header, disable_http3, enable_compression, redirect_www,
+            health_check_path, health_check_keyword, custom_directives,
             created_at, updated_at
-        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
         "#,
         params![
             id,
@@ -213,6 +247,8 @@ pub fn create_site(conn: &Connection, input: SiteInput) -> Result<Site> {
             input.disable_http3.map(i64::from),
             i64::from(input.enable_compression),
             i64::from(redirect_www),
+            input.health_check_path,
+            input.health_check_keyword,
             input.custom_directives,
             now,
             now,
@@ -243,8 +279,10 @@ pub fn update_site(conn: &Connection, id: &str, input: SiteInput) -> Result<Site
             disable_http3 = ?8,
             enable_compression = ?9,
             redirect_www = ?10,
-            custom_directives = ?11,
-            updated_at = ?12
+            health_check_path = ?11,
+            health_check_keyword = ?12,
+            custom_directives = ?13,
+            updated_at = ?14
         WHERE id = ?1
         "#,
         params![
@@ -258,6 +296,8 @@ pub fn update_site(conn: &Connection, id: &str, input: SiteInput) -> Result<Site
             input.disable_http3.map(i64::from),
             i64::from(input.enable_compression),
             i64::from(redirect_www),
+            input.health_check_path,
+            input.health_check_keyword,
             input.custom_directives,
             now,
         ],

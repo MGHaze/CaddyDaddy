@@ -150,6 +150,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/system/caddyfile", get(system::preview_caddyfile))
         .route("/api/dns-check", get(system::dns_check))
         .route("/api/sites", get(sites::list).post(sites::create))
+        .route("/api/sites/fetch-sample", post(sites::fetch_sample))
         .route(
             "/api/sites/{id}",
             put(sites::update).delete(sites::remove),

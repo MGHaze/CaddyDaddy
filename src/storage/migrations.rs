@@ -51,6 +51,12 @@ const MIGRATIONS: &[(i64, &str)] = &[(
     WHERE domain LIKE 'www.%'
        OR (length(domain) - length(replace(domain, '.', ''))) != 1;
     "#,
+), (
+    3,
+    r#"
+    ALTER TABLE sites ADD COLUMN health_check_path TEXT NOT NULL DEFAULT '/';
+    ALTER TABLE sites ADD COLUMN health_check_keyword TEXT NOT NULL DEFAULT '';
+    "#,
 )];
 
 pub fn run(conn: &Connection) -> Result<()> {

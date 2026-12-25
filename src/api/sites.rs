@@ -7,13 +7,58 @@ use reqwest::Client;
 use serde::Deserialize;
 
 use crate::api::{ApiError, AuthSession};
-use crate::monitor::check_single_site;
+use crate::monitor::{
+    check_single_site,
+    checker::{fetch_page_sample, PageSampleResult},
+};
 use crate::state::AppState;
 use crate::storage::sites::{self, Site, SiteInput};
 
 #[derive(Deserialize)]
 pub struct ToggleRequest {
     pub enabled: bool,
+}
+
+#[derive(Deserialize)]
+pub struct FetchSampleRequest {
+    #[serde(default)]
+    pub domain: String,
+    pub upstream: String,
+    #[serde(default = "default_sample_scheme")]
+    pub upstream_scheme: String,
+    #[serde(default = "default_sample_true")]
+    pub tls_insecure_skip_verify: bool,
+    #[serde(default = "default_sample_host")]
+    pub pass_host_header: String,
+    #[serde(default)]
+    pub health_check_path: String,
+}
+
+fn default_sample_scheme() -> String {
+    "http".to_string()
+}
+fn default_sample_true() -> bool {
+    true
+}
+fn default_sample_host() -> String {
+    "preserve".to_string()
+}
+
+pub async fn fetch_sample(
+    _auth: AuthSession,
+    Json(req): Json<FetchSampleRequest>,
+) -> Result<Json<PageSampleResult>, ApiError> {
+    let result = fetch_page_sample(
+        &req.domain,
+        &req.upstream,
+        &req.upstream_scheme,
+        req.tls_insecure_skip_verify,
+        &req.pass_host_header,
+        &req.health_check_path,
+    )
+    .await
+    .map_err(|e| ApiError::bad_request(e.to_string()))?;
+    Ok(Json(result))
 }
 
 pub async fn list(
@@ -98,6 +143,8 @@ pub async fn update(
             disable_http3: previous.disable_http3,
             enable_compression: previous.enable_compression,
             redirect_www: Some(previous.redirect_www),
+            health_check_path: previous.health_check_path,
+            health_check_keyword: previous.health_check_keyword,
             custom_directives: previous.custom_directives,
         };
         let _ = state.store.with_conn(|c| sites::update_site(c, &id, rollback));
@@ -147,18 +194,27 @@ pub async fn remove(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
-    let deleted = state.store.with_conn(|c| sites::delete_site(c, &id))?;
-    if !deleted {
+    let exists = state.store.with_conn(|c| sites::get_site(c, &id))?;
+    if exists.is_none() {
         return Err(ApiError::not_found("site not found"));
     }
 
+    // Validate & apply Caddy config without the target site BEFORE deleting from SQLite
+    // so a broken custom.caddy or reload failure never leaves DB and Caddy out of sync.
     let settings = state.store.load_settings()?;
-    let all_sites = state.store.with_conn(sites::list_sites)?;
+    let remaining_sites: Vec<Site> = state
+        .store
+        .with_conn(sites::list_sites)?
+        .into_iter()
+        .filter(|s| s.id != id)
+        .collect();
     state
         .caddy
-        .sync(&all_sites, &settings)
+        .sync(&remaining_sites, &settings)
         .await
-        .map_err(|e| ApiError::internal(e.to_string()))?;
+        .map_err(|e| ApiError::bad_request(e.to_string()))?;
+
+    state.store.with_conn(|c| sites::delete_site(c, &id))?;
 
     Ok(StatusCode::NO_CONTENT)
 }

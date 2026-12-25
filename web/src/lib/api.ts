@@ -43,6 +43,8 @@ export interface Site {
   disable_http3: boolean | null;
   enable_compression: boolean;
   redirect_www: boolean;
+  health_check_path: string;
+  health_check_keyword: string;
   custom_directives: string;
   last_status: "up" | "down" | "unknown";
   last_http_code: number | null;
@@ -66,7 +68,23 @@ export interface SiteInput {
   disable_http3: boolean | null;
   enable_compression: boolean;
   redirect_www: boolean;
+  health_check_path: string;
+  health_check_keyword: string;
   custom_directives: string;
+}
+
+export interface KeywordSuggestion {
+  source: "title" | "og";
+  text: string;
+}
+
+export interface PageSampleResult {
+  http_code: number;
+  latency_ms: number;
+  path: string;
+  suggestions: KeywordSuggestion[];
+  sample: string;
+  truncated: boolean;
 }
 
 export interface DnsCheckResult {
@@ -173,6 +191,18 @@ export const api = {
     }),
   deleteSite: (id: string) => request<void>(`/api/sites/${id}`, { method: "DELETE" }),
   checkSiteNow: (id: string) => request<Site>(`/api/sites/${id}/check`, { method: "POST" }),
+  fetchSiteSample: (body: {
+    domain: string;
+    upstream: string;
+    upstream_scheme: "http" | "https";
+    tls_insecure_skip_verify: boolean;
+    pass_host_header: "preserve" | "upstream";
+    health_check_path: string;
+  }) =>
+    request<PageSampleResult>("/api/sites/fetch-sample", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
 
   pairTelegram: (bot_token: string) =>
     request<PairedChat>("/api/telegram/pair", {
