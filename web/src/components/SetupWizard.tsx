@@ -61,12 +61,15 @@ export function SetupWizard({
     <div className="flex min-h-dvh flex-col items-center justify-center bg-background px-5 py-10 text-foreground">
       <div className="flex w-full max-w-[440px] flex-col gap-8">
         <div className="flex items-center justify-between">
-          <div className="group/brand flex items-center gap-[7px] select-none">
+          <a
+            href="/"
+            className="group/brand flex items-center gap-[7px] rounded-md select-none outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <LogoMark />
             <span className="text-[17px] leading-[22px] font-semibold tracking-[-0.02em] text-foreground">
               {t.brand}
             </span>
-          </div>
+          </a>
           <button
             type="button"
             onClick={onToggleLang}

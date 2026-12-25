@@ -87,12 +87,15 @@ export function Header({
     <header className="sticky top-0 z-30 bg-background/95 backdrop-blur">
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 pt-3 pb-2.5 sm:px-5 sm:py-4">
         <div className="flex min-w-0 items-center gap-5">
-          <div className="group/brand flex shrink-0 items-center gap-[7px] select-none">
+          <a
+            href="/"
+            className="group/brand flex shrink-0 items-center gap-[7px] rounded-md select-none outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <LogoMark />
             <span className="text-[16px] leading-5 font-semibold tracking-[-0.02em] whitespace-nowrap text-foreground sm:text-[17px] sm:leading-[22px]">
               {t.brand}
             </span>
-          </div>
+          </a>
 
           {ip ? (
             <div
