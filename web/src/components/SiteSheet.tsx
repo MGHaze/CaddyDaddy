@@ -126,13 +126,14 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
   );
 
   const [dns, setDns] = useState<DnsCheckResult | null>(null);
-  const [dnsLoading, setDnsLoading] = useState(false);
+  const [dnsLoading, setDnsLoading] = useState(Boolean(site?.domain));
   const [copiedIp, setCopiedIp] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  // Debounced live DNS check
+  // Live DNS check: run immediately on initial load of an existing site (no layout jump),
+  // debounce while the user is typing.
   useEffect(() => {
     const clean = domain
       .trim()
@@ -140,10 +141,18 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
       .replace(/\/.*$/, "");
     if (!clean || !clean.includes(".") || clean.length < 4) {
       setDns(null);
+      setDnsLoading(false);
       return;
     }
 
     let cancelled = false;
+    const isInitialExisting = Boolean(site && clean === site.domain);
+    const delayMs = isInitialExisting ? 0 : 450;
+
+    if (isInitialExisting) {
+      setDnsLoading(true);
+    }
+
     const timer = setTimeout(async () => {
       setDnsLoading(true);
       try {
@@ -154,13 +163,13 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
       } finally {
         if (!cancelled) setDnsLoading(false);
       }
-    }, 450);
+    }, delayMs);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [domain]);
+  }, [domain, site]);
 
   // Auto-toggle redirectWww for new sites based on whether user typed an apex domain or subdomain
   useEffect(() => {
@@ -292,87 +301,87 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
             />
           </div>
 
-          {/* Live DNS indicator */}
-          {(dnsLoading || dns) && (
-            <div className="min-h-[22px] text-sm">
-              {dnsLoading ? (
-                <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>{t.dnsChecking}</span>
+          {/* Live DNS indicator (always reserved height to prevent modal jump) */}
+          <div className="min-h-[22px] text-[13px] leading-[20px]">
+            {dnsLoading ? (
+              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>{t.dnsChecking}</span>
+              </span>
+            ) : dns ? (
+              dns.status === "ok" ? (
+                <span className="inline-flex items-center gap-1.5 text-success">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {t.dnsOk} (
+                    <PrivacyValue
+                      value={dns.expected_ip}
+                      blurred={privacyMode}
+                      revealTitle={t.privacyRevealHint}
+                    />
+                    )
+                  </span>
                 </span>
-              ) : dns ? (
-                dns.status === "ok" ? (
-                  <span className="inline-flex items-center gap-1.5 text-success">
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                    <span>
-                      {t.dnsOk} (
+              ) : dns.status === "mismatch" || dns.status === "missing" ? (
+                <div className="flex flex-wrap items-center gap-2 text-warning">
+                  <AlertCircle className="h-[15px] w-[15px] shrink-0" />
+                  <span>
+                    {dns.status === "missing" ? t.dnsMissing : t.dnsFixAction}
+                  </span>
+                  {dns.expected_ip && (
+                    <span className="inline-flex items-center gap-1 rounded-sm border border-warning/35 bg-warning/14 py-[2px] pr-1 pl-2 font-mono-code text-[13px] text-foreground">
                       <PrivacyValue
                         value={dns.expected_ip}
                         blurred={privacyMode}
                         revealTitle={t.privacyRevealHint}
                       />
+                      <button
+                        type="button"
+                        onClick={() => handleCopyExpectedIp(dns.expected_ip)}
+                        title={t.copy}
+                        aria-label={t.copy}
+                        className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-xs text-muted-foreground transition-colors hover:bg-warning/20 hover:text-foreground"
+                      >
+                        {copiedIp ? (
+                          <Check className="h-3 w-3 text-success" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                      </button>
+                    </span>
+                  )}
+                  {currentRecords && (
+                    <span className="text-[13px] text-muted-foreground">
+                      ({t.dnsCurrentPrefix}:{" "}
+                      <PrivacyValue
+                        value={currentRecords}
+                        blurred={privacyMode}
+                        revealTitle={t.privacyRevealHint}
+                      />
                       )
                     </span>
-                  </span>
-                ) : dns.status === "mismatch" || dns.status === "missing" ? (
-                  <div className="flex flex-wrap items-center gap-2 text-warning">
-                    <AlertCircle className="h-[15px] w-[15px] shrink-0" />
-                    <span>
-                      {dns.status === "missing" ? t.dnsMissing : t.dnsFixAction}
-                    </span>
-                    {dns.expected_ip && (
-                      <span className="inline-flex items-center gap-1 rounded-sm border border-warning/35 bg-warning/14 py-[2px] pr-1 pl-2 font-mono-code text-[13px] text-foreground">
-                        <PrivacyValue
-                          value={dns.expected_ip}
-                          blurred={privacyMode}
-                          revealTitle={t.privacyRevealHint}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleCopyExpectedIp(dns.expected_ip)}
-                          title={t.copy}
-                          aria-label={t.copy}
-                          className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-xs text-muted-foreground transition-colors hover:bg-warning/20 hover:text-foreground"
-                        >
-                          {copiedIp ? (
-                            <Check className="h-3 w-3 text-success" />
-                          ) : (
-                            <Copy className="h-3 w-3" />
-                          )}
-                        </button>
-                      </span>
-                    )}
-                    {currentRecords && (
-                      <span className="text-[13px] text-muted-foreground">
-                        ({t.dnsCurrentPrefix}:{" "}
-                        <PrivacyValue
-                          value={currentRecords}
-                          blurred={privacyMode}
-                          revealTitle={t.privacyRevealHint}
-                        />
-                        )
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <span className="text-[13px] text-muted-foreground">
-                    {t.dnsNeedIp}
-                    {currentRecords ? (
-                      <>
-                        {" ("}
-                        <PrivacyValue
-                          value={currentRecords}
-                          blurred={privacyMode}
-                          revealTitle={t.privacyRevealHint}
-                        />
-                        {")"}
-                      </>
-                    ) : null}
-                  </span>
-                )
-              ) : null}
-            </div>
-          )}
+                  )}
+                </div>
+              ) : (
+                <span className="text-[13px] text-muted-foreground">
+                  {t.dnsNeedIp}
+                  {currentRecords ? (
+                    <>
+                      {" ("}
+                      <PrivacyValue
+                        value={currentRecords}
+                        blurred={privacyMode}
+                        revealTitle={t.privacyRevealHint}
+                      />
+                      {")"}
+                    </>
+                  ) : null}
+                </span>
+              )
+            ) : (
+              <span className="text-muted-foreground/80">{t.dnsIdleHint}</span>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -558,10 +567,10 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
                   </label>
 
                   {enableContentCheck && (
-                    <div className="flex flex-col gap-3.5 rounded-xl bg-input p-3.5">
+                    <div className="flex flex-col gap-3.5 rounded-xl bg-input p-4">
                       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[104px_1fr]">
                         <div className="flex flex-col gap-1.5">
-                          <label className="text-xs font-medium text-muted-foreground">
+                          <label className="text-sm font-medium text-foreground">
                             {t.contentCheckPathLabel}
                           </label>
                           <Input
@@ -569,11 +578,11 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
                             value={healthCheckPath}
                             onChange={(e) => setHealthCheckPath(e.target.value)}
                             placeholder="/"
-                            className="h-9 bg-background font-mono-code text-[13px]"
+                            className="bg-background font-mono-code"
                           />
                         </div>
                         <div className="flex flex-col gap-1.5">
-                          <label className="text-xs font-medium text-muted-foreground">
+                          <label className="text-sm font-medium text-foreground">
                             {t.contentCheckKeywordLabel}
                           </label>
                           <PrivacyInput
@@ -585,12 +594,12 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
                             hideTitle={t.hidePassword}
                             onChange={(e) => setHealthCheckKeyword(e.target.value)}
                             placeholder={t.contentCheckKeywordPlaceholder}
-                            className="h-9 bg-background text-[13px]"
+                            className="bg-background"
                           />
                         </div>
                       </div>
 
-                      <p className="text-xs leading-[18px] text-muted-foreground">
+                      <p className="text-[13px] leading-[19px] text-muted-foreground">
                         {t.contentCheckStableHint}
                       </p>
 
@@ -617,7 +626,7 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
                         {sample && (
                           <span
                             className={cn(
-                              "inline-flex items-center gap-1.5 text-xs font-medium tabular",
+                              "inline-flex items-center gap-1.5 text-[13px] font-medium tabular",
                               sample.http_code < 400 ? "text-success" : "text-destructive"
                             )}
                           >
@@ -633,7 +642,7 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
                       </div>
 
                       {sampleError && (
-                        <div className="rounded-lg bg-destructive/12 px-3 py-2 text-xs text-destructive">
+                        <div className="rounded-lg bg-destructive/12 px-3 py-2 text-[13px] text-destructive">
                           <PrivacyValue
                             value={sampleError}
                             blurred={privacyMode}
@@ -647,8 +656,8 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
                       {sample && (
                         <>
                           {sample.suggestions.length > 0 && (
-                            <div className="flex flex-col gap-1.5">
-                              <span className="text-xs text-muted-foreground">
+                            <div className="flex flex-col gap-2">
+                              <span className="text-[13px] text-muted-foreground">
                                 {t.contentCheckSuggestions}
                               </span>
                               <div className="flex flex-wrap gap-1.5">
@@ -662,13 +671,13 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
                                       type="button"
                                       onClick={() => setHealthCheckKeyword(s.text)}
                                       className={cn(
-                                        "inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors",
+                                        "inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] transition-colors",
                                         active
                                           ? "bg-primary/15 text-success"
                                           : "bg-secondary text-foreground hover:bg-secondary/80"
                                       )}
                                     >
-                                      <span className="shrink-0 font-mono-code text-[10px] text-muted-foreground">
+                                      <span className="shrink-0 font-mono-code text-[11px] text-muted-foreground">
                                         {s.source}
                                       </span>
                                       <span
@@ -691,7 +700,7 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
                               type="button"
                               onClick={() => setShowRawHtml((v) => !v)}
                               className={cn(
-                                "flex w-full cursor-pointer items-center justify-between gap-2 bg-input px-3 py-2 text-xs text-muted-foreground transition-colors hover:text-foreground",
+                                "flex w-full cursor-pointer items-center justify-between gap-2 bg-input px-3 py-2 text-[13px] text-muted-foreground transition-colors hover:text-foreground",
                                 showRawHtml && "border-b border-border"
                               )}
                             >
@@ -744,7 +753,7 @@ export function SiteSheet({ site, privacyMode, t, onClose, onSaved }: SiteSheetP
                                 }
                                 title={privacyMode ? t.privacyRevealHint : undefined}
                                 className={cn(
-                                  "max-h-44 overflow-auto p-3 font-mono-code text-[11px] leading-relaxed text-muted-foreground",
+                                  "max-h-44 overflow-auto p-3 font-mono-code text-[12px] leading-relaxed text-muted-foreground",
                                   privacyMode && "cursor-pointer",
                                   privacyMode && !revealHtml && "privacy-blur"
                                 )}

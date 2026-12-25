@@ -27,11 +27,11 @@ export function ModalDialog({
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
           <BaseDialog.Popup
             className={cn(
-              "flex max-h-[92dvh] w-full max-w-[524px] flex-col gap-6 overflow-hidden rounded-t-4xl border border-border bg-card p-6 text-card-foreground shadow-[0_18px_40px_rgba(0,0,0,0.12)] transition-all duration-150 data-[ending-style]:translate-y-2 data-[ending-style]:opacity-0 data-[starting-style]:translate-y-2 data-[starting-style]:opacity-0 sm:rounded-4xl sm:p-7 dark:shadow-[0_20px_44px_rgba(0,0,0,0.5)]",
+              "flex max-h-[92dvh] w-full max-w-[524px] flex-col gap-6 overflow-hidden rounded-t-4xl border border-border bg-card py-6 text-card-foreground shadow-[0_18px_40px_rgba(0,0,0,0.12)] transition-all duration-150 data-[ending-style]:translate-y-2 data-[ending-style]:opacity-0 data-[starting-style]:translate-y-2 data-[starting-style]:opacity-0 sm:rounded-4xl sm:py-7 dark:shadow-[0_20px_44px_rgba(0,0,0,0.5)]",
               className
             )}
           >
-            <div className="flex shrink-0 items-start justify-between gap-4">
+            <div className="flex shrink-0 items-start justify-between gap-4 px-6 sm:px-7">
               <div className="flex flex-col gap-1.5">
                 <BaseDialog.Title className="text-[18px] leading-6 font-semibold tracking-[-0.02em] text-foreground">
                   {title}
@@ -50,7 +50,7 @@ export function ModalDialog({
               </BaseDialog.Close>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto -mx-1 px-1">
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 sm:px-7">
               {children}
             </div>
           </BaseDialog.Popup>
