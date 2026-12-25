@@ -351,6 +351,7 @@ export default function App() {
       {modal?.type === "update" && (
         <UpdateModal
           initialInfo={updateInfo}
+          lang={lang}
           t={t}
           onClose={() => setModal(null)}
           onUpdatedInfo={setUpdateInfo}

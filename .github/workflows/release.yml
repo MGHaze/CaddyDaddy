@@ -86,9 +86,21 @@ jobs:
           config: cliff.toml
           args: --latest --strip header
 
+      - name: Select release notes (custom bilingual notes or git-cliff fallback)
+        id: notes
+        env:
+          CLIFF_CONTENT: ${{ steps.cliff.outputs.content }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if [ -f .github/release-notes.md ] && grep -q "<!-- release: ${TAG_NAME} -->" .github/release-notes.md; then
+            cp .github/release-notes.md release-body.md
+          else
+            printf '%s\n' "$CLIFF_CONTENT" > release-body.md
+          fi
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           name: CaddyDaddy ${{ github.ref_name }}
-          body: ${{ steps.cliff.outputs.content }}
+          body_path: release-body.md
           files: release-assets/*

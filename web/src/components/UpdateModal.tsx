@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowUpCircle, CheckCircle2, Loader2, RefreshCw } from "lucide-react";
 import { api, type UpdateInfo } from "@/lib/api";
-import type { Dict } from "@/lib/i18n";
+import type { Dict, Lang } from "@/lib/i18n";
 import { Sheet } from "./Sheet";
 import { Button } from "./ui/button";
 
 interface UpdateModalProps {
   initialInfo: UpdateInfo | null;
+  lang: Lang;
   t: Dict;
   onClose: () => void;
   onUpdatedInfo: (info: UpdateInfo) => void;
@@ -17,15 +18,52 @@ interface ChangelogSection {
   items: string[];
 }
 
-function parseChangelog(raw: string): ChangelogSection[] {
+const RU_HEADING_MAP: Record<string, string> = {
+  features: "Новое",
+  "bug fixes": "Исправления",
+  documentation: "Документация",
+  performance: "Производительность",
+  refactors: "Улучшения",
+  maintenance: "Обслуживание",
+};
+
+function extractLangBlock(raw: string, lang: Lang): string {
+  const startMarker = `<!-- lang:${lang} -->`;
+  const endMarker = `<!-- /lang:${lang} -->`;
+  const startIdx = raw.indexOf(startMarker);
+  if (startIdx !== -1) {
+    const afterStart = startIdx + startMarker.length;
+    const endIdx = raw.indexOf(endMarker, afterStart);
+    if (endIdx !== -1) {
+      return raw.slice(afterStart, endIdx).trim();
+    }
+    return raw.slice(afterStart).trim();
+  }
+  return raw;
+}
+
+function parseChangelog(raw: string, lang: Lang): ChangelogSection[] {
+  const scoped = extractLangBlock(raw, lang);
   const sections: ChangelogSection[] = [];
   let current: ChangelogSection | null = null;
 
-  for (const rawLine of raw.split("\n")) {
+  for (const rawLine of scoped.split("\n")) {
     const line = rawLine.trim();
     if (!line) continue;
+    // Skip HTML comments and <details>/<summary> wrappers used in GitHub Releases
+    if (
+      line.startsWith("<!--") ||
+      /^<\/?(details|summary)\b[^>]*>/i.test(line)
+    ) {
+      continue;
+    }
     if (line.startsWith("### ")) {
-      current = { heading: line.slice(4).trim(), items: [] };
+      const rawHeading = line.slice(4).trim();
+      const heading =
+        lang === "ru"
+          ? (RU_HEADING_MAP[rawHeading.toLowerCase()] ?? rawHeading)
+          : rawHeading;
+      current = { heading, items: [] };
       sections.push(current);
       continue;
     }
@@ -84,6 +122,7 @@ function renderInlineMarkdown(text: string): ReactNode[] {
 
 export function UpdateModal({
   initialInfo,
+  lang,
   t,
   onClose,
   onUpdatedInfo,
@@ -139,7 +178,7 @@ export function UpdateModal({
     }
   };
 
-  const changelogSections = info?.changelog ? parseChangelog(info.changelog) : [];
+  const changelogSections = info?.changelog ? parseChangelog(info.changelog, lang) : [];
 
   return (
     <Sheet title={t.updateTitle} onClose={onClose}>
