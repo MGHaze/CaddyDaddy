@@ -33,10 +33,12 @@ cargo test
 ## CLI Commands
 
 ```bash
-caddydaddy serve                  # Run web panel (default: 0.0.0.0:2020)
-caddydaddy update [--check]       # Check or apply latest GitHub release (SHA256 verified)
-caddydaddy reset-password <pass>  # Reset admin password and clear existing sessions
-caddydaddy version                # Print version
+caddydaddy serve                               # Run web panel (default: 0.0.0.0:2020)
+caddydaddy export [-o backup.json]             # Export sites, settings, custom.caddy, and Telegram config
+caddydaddy import <file> [--replace]           # Import backup JSON (validates Caddy config before applying)
+caddydaddy update [--check]                    # Check or apply latest GitHub release (SHA256 verified)
+caddydaddy reset-password <pass>               # Reset admin password and clear existing sessions
+caddydaddy version                             # Print version
 ```
 
 ### Global Flags & Environment Variables
