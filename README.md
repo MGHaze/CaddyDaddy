@@ -42,10 +42,11 @@ The installer sets up official `caddy` (if missing), downloads the static `caddy
   * Forwards `X-Real-Ip` and `X-Http-Version` (ready for Anubis and anti-bot proxies) + `zstd`/`gzip` edge compression.
   * Global or per-site **Disable HTTP/3 (QUIC)** toggle.
   * Built-in **Origin Guide** with auto-filled proxy IP snippets for **FASTPANEL**, **Nginx**, **Caddy**, and **UFW**.
-* **Monitoring & Telegram alerts:** checks upstream availability and SSL expiry, sends alerts through your own `@BotFather` bot (automatic `/start` Chat ID pairing, no third-party relay).
-* **Privacy mode:** one toggle blurs domains, IPs, Chat ID, and `Caddyfile` previews for safe screenshots and streams.
-* **1-click updates:** checks GitHub Releases, displays the changelog in the UI, verifies SHA256, and updates itself without touching Caddy.
-* **Non-destructive config:** put manual rules in `/etc/caddydaddy/custom.caddy` — CaddyDaddy never overwrites it.
+* **Monitoring & Telegram alerts:** checks upstream availability, optional page content keywords (with live HTML preview), and SSL expiry; alerts go straight to your own `@BotFather` bot (automatic `/start` pairing, no third-party relay).
+* **Fast migration & backups:** one-file JSON export/import (full or selective per-site transfer), restore directly in the first-run wizard, and manual or automatic Telegram backups.
+* **Privacy mode:** one toggle blurs domains, IPs, Chat ID, and `Caddyfile` previews (with click-to-reveal) for safe screenshots and streams.
+* **1-click updates:** checks GitHub Releases, displays bilingual EN/RU changelogs in the UI, verifies SHA256, and updates itself without touching Caddy.
+* **Non-destructive config:** put manual rules in `/etc/caddydaddy/custom.caddy` — CaddyDaddy never overwrites it and validates configs before applying with exact line-number errors.
 
 ---
 
@@ -55,8 +56,9 @@ The installer sets up official `caddy` (if missing), downloads the static `caddy
 
 * **Изоляция трафика:** `caddy` работает отдельным сервисом — обновление или рестарт панели не роняет сайты.
 * **Готово к бою:** автовыпуск SSL, живая проверка DNS, проброс `Host` / `SNI` / `X-Real-Ip` / `X-Http-Version`, отключение HTTP/3 (QUIC), редирект с `www`, шпаргалка настройки Origin (FASTPANEL, Nginx, Caddy, UFW).
-* **Мониторинг и Telegram:** проверка апстримов и срока SSL с алертами в вашего личного бота (`@BotFather` + `/start`).
-* **Режим приватности и автообновления:** скрытие IP/доменов для скриншотов и стримов + обновление из панели с просмотром списка изменений.
+* **Мониторинг и Telegram:** проверка апстримов, содержимого страницы по ключевому слову и срока SSL с алертами в вашего личного бота (`@BotFather` + `/start`).
+* **Переезд и бэкапы:** экспорт/импорт в один JSON-файл (весь сервер или выборочные сайты), восстановление при первом запуске и автобэкапы в Telegram.
+* **Режим приватности и автообновления:** скрытие IP/доменов для скриншотов и стримов + обновление из панели с ченджлогом на русском.
 
 Установка одной командой — см. [Quick Install](#quick-install-linux-vps) выше.
 
