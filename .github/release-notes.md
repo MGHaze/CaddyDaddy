@@ -1,19 +1,23 @@
-<!-- release: v0.5.1 -->
+<!-- release: v0.6.0 -->
 <!-- lang:en -->
-### Improvements
-- **Update changelog**: panel now automatically displays bilingual release notes matching the selected UI language (EN/RU).
-- **Site editor**: eliminated modal height jump during DNS checks, unified typography inside the page content check card, and shortened placeholder/labels.
-- **Modals & scrollbars**: moved horizontal padding inside scrollable dialog content and added sleek 6px thin scrollbars across all modals and code blocks.
+### Features
+- **Fast VPS migration & JSON backups**: export all sites, global settings, `custom.caddy`, and Telegram config into a single portable JSON file (excluding the old VPS IP and admin password).
+- **Selective import**: choose exact sites to transfer (with `new` / `update` badges), pick Merge or Replace mode, and toggle global settings, `custom.caddy`, and Telegram independently. Caddy config is validated before modifying SQLite.
+- **One-click restore on fresh servers**: upload a backup JSON directly in the initial Setup Wizard — the new VPS IP is detected automatically.
+- **Telegram backups**: send a backup file to your bot on demand from Settings, or enable **Auto-backup on site changes** in Telegram settings.
+- **CLI backup commands**: added `caddydaddy export [-o backup.json]` and `caddydaddy import <file> [--replace]`.
 <!-- /lang:en -->
 
 <details>
 <summary>Русский</summary>
 
 <!-- lang:ru -->
-### Улучшения
-- **Ченджлог на русском и английском**: окно обновлений теперь автоматически показывает список изменений на выбранном языке панели.
-- **Настройка сайта**: убран скачок высоты модалки при проверке DNS, выровнены размеры шрифтов и полей внутри карточки проверки содержимого, сокращены подписи и плейсхолдер.
-- **Скроллбары в модалках**: полоса прокрутки стала тонкой (6px, без стрелок) и отодвинута к краю окна с аккуратным отступом от контента.
+### Новое
+- **Быстрый переезд и JSON-бэкапы**: экспорт всех сайтов, общих настроек, `custom.caddy` и конфигурации Telegram в один файл (без старого IP VPS и пароля панели).
+- **Выборочный импорт**: можно перенести только 1–2 нужных сайта между серверами с галочками и метками `новый` / `обновится`, режимом «Дополнить» или «Заменить все» и отдельными галочками для настроек, `custom.caddy` и Telegram. Конфиг проверяется в Caddy до записи в базу.
+- **Восстановление при первом запуске**: загрузка бэкапа прямо в мастере настройки на чистом VPS — новый IP определится сам.
+- **Бэкапы в Telegram**: кнопка «В Telegram» в «Настройках» + галочка **«Автобэкап в Telegram при изменении сайтов»** в настройках бота.
+- **CLI-команды**: добавлены `caddydaddy export [-o backup.json]` и `caddydaddy import <file> [--replace]`.
 <!-- /lang:ru -->
 
 </details>
