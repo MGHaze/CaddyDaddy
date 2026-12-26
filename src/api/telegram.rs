@@ -17,6 +17,7 @@ pub struct SaveTelegramRequest {
     pub chat_id: Option<String>,
     pub enabled: bool,
     pub notify_updates: Option<bool>,
+    pub auto_backup: Option<bool>,
 }
 
 pub async fn pair(
@@ -64,6 +65,12 @@ pub async fn save(
         state.store.set_setting(
             "telegram_notify_updates",
             if nu { "true" } else { "false" },
+        )?;
+    }
+    if let Some(ab) = req.auto_backup {
+        state.store.set_setting(
+            "telegram_auto_backup",
+            if ab { "true" } else { "false" },
         )?;
     }
 

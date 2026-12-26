@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from "react";
-import { api } from "@/lib/api";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { Upload, X } from "lucide-react";
+import { api, type BackupBundle } from "@/lib/api";
 import type { Dict, Lang } from "@/lib/i18n";
 import { LogoMark } from "./LogoMark";
 import { Button } from "./ui/button";
@@ -15,6 +16,17 @@ interface SetupWizardProps {
   onComplete: () => void;
 }
 
+function formatSitesCount(count: number, lang: Lang): string {
+  if (lang === "en") {
+    return count === 1 ? "1 site" : `${count} sites`;
+  }
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${count} сайт`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} сайта`;
+  return `${count} сайтов`;
+}
+
 export function SetupWizard({
   detectedIp,
   lang,
@@ -27,8 +39,40 @@ export function SetupWizard({
   const [vpsIp, setVpsIp] = useState(detectedIp ?? "");
   const [panelDomain, setPanelDomain] = useState("");
   const [disableHttp3, setDisableHttp3] = useState(lang === "ru");
+  const [backup, setBackup] = useState<BackupBundle | null>(null);
+  const [backupName, setBackupName] = useState<string>("");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const handleBackupFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError(null);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as BackupBundle;
+      if (!parsed || typeof parsed !== "object" || parsed.schema_version !== 1 || !Array.isArray(parsed.sites)) {
+        throw new Error(t.backupInvalidFile);
+      }
+      setBackup(parsed);
+      setBackupName(file.name);
+      if (parsed.settings) {
+        if (parsed.settings.panel_domain) {
+          setPanelDomain(parsed.settings.panel_domain);
+        }
+        setDisableHttp3(Boolean(parsed.settings.global_disable_http3));
+      }
+    } catch {
+      setError(t.backupInvalidFile);
+    }
+  };
+
+  const clearBackup = () => {
+    setBackup(null);
+    setBackupName("");
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -48,6 +92,7 @@ export function SetupWizard({
         vps_public_ip: vpsIp.trim(),
         panel_domain: panelDomain.trim(),
         global_disable_http3: disableHttp3,
+        backup: backup ?? undefined,
       });
       onComplete();
     } catch (err) {
@@ -56,6 +101,13 @@ export function SetupWizard({
       setLoading(false);
     }
   };
+
+  const backupSummaryParts: string[] = [];
+  if (backup) {
+    backupSummaryParts.push(formatSitesCount(backup.sites.length, lang));
+    if (backup.custom_caddy?.trim()) backupSummaryParts.push("custom.caddy");
+    if (backup.telegram) backupSummaryParts.push("Telegram");
+  }
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center bg-background px-5 py-10 text-foreground">
@@ -88,6 +140,47 @@ export function SetupWizard({
           </div>
 
           <form onSubmit={submit} className="flex flex-col gap-4">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleBackupFile}
+              className="hidden"
+            />
+
+            {backup ? (
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-input px-3.5 py-3">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="truncate text-sm font-medium text-success">
+                    {backupName}
+                  </span>
+                  <span className="text-[13px] text-muted-foreground">
+                    {backupSummaryParts.join(" · ")}
+                  </span>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={clearBackup}
+                  aria-label={t.cancel}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                <Button
+                  variant="secondary"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full"
+                >
+                  <Upload className="h-4 w-4 text-muted-foreground" />
+                  <span>{t.backupRestoreBtn}</span>
+                </Button>
+                <p className="text-[13px] text-muted-foreground">{t.backupRestoreHint}</p>
+              </div>
+            )}
+
             {/* Visually hidden username so Chrome/Safari/Bitwarden save password cleanly */}
             <input
               type="text"

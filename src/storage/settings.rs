@@ -13,6 +13,7 @@ pub struct AppSettings {
     pub telegram_chat_id: String,
     pub telegram_enabled: bool,
     pub telegram_notify_updates: bool,
+    pub telegram_auto_backup: bool,
     pub monitor_interval_secs: u64,
     pub failure_threshold: u32,
 }
@@ -28,6 +29,7 @@ impl Default for AppSettings {
             telegram_chat_id: String::new(),
             telegram_enabled: false,
             telegram_notify_updates: true,
+            telegram_auto_backup: false,
             monitor_interval_secs: 60,
             failure_threshold: 2,
         }
@@ -44,6 +46,7 @@ pub struct PublicSettings {
     pub telegram_chat_id: String,
     pub telegram_enabled: bool,
     pub telegram_notify_updates: bool,
+    pub telegram_auto_backup: bool,
     pub monitor_interval_secs: u64,
     pub failure_threshold: u32,
 }
@@ -59,6 +62,7 @@ impl From<&AppSettings> for PublicSettings {
             telegram_chat_id: s.telegram_chat_id.clone(),
             telegram_enabled: s.telegram_enabled,
             telegram_notify_updates: s.telegram_notify_updates,
+            telegram_auto_backup: s.telegram_auto_backup,
             monitor_interval_secs: s.monitor_interval_secs,
             failure_threshold: s.failure_threshold,
         }
@@ -120,6 +124,9 @@ pub fn load_all(conn: &Connection) -> Result<AppSettings> {
     }
     if let Some(v) = map.get("telegram_notify_updates") {
         s.telegram_notify_updates = v == "true";
+    }
+    if let Some(v) = map.get("telegram_auto_backup") {
+        s.telegram_auto_backup = v == "true";
     }
     if let Some(v) = map.get("monitor_interval_secs") {
         if let Ok(parsed) = v.parse::<u64>() {

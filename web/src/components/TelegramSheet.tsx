@@ -28,6 +28,7 @@ export function TelegramSheet({
   const [chatId, setChatId] = useState(settings.telegram_chat_id);
   const [enabled, setEnabled] = useState(settings.telegram_enabled);
   const [notifyUpdates, setNotifyUpdates] = useState(settings.telegram_notify_updates);
+  const [autoBackup, setAutoBackup] = useState(settings.telegram_auto_backup);
   const [manualMode, setManualMode] = useState(false);
 
   const [pairing, setPairing] = useState(false);
@@ -66,6 +67,7 @@ export function TelegramSheet({
         chat_id: chatId.trim() || undefined,
         enabled,
         notify_updates: notifyUpdates,
+        auto_backup: autoBackup,
       });
       setToken("");
       onChanged();
@@ -212,6 +214,13 @@ export function TelegramSheet({
                 <Checkbox checked={notifyUpdates} onCheckedChange={setNotifyUpdates} />
                 <span className="text-sm font-medium text-foreground">
                   {t.tgNotifyUpdatesLabel}
+                </span>
+              </label>
+
+              <label className="flex cursor-pointer items-center gap-3">
+                <Checkbox checked={autoBackup} onCheckedChange={setAutoBackup} />
+                <span className="text-sm font-medium text-foreground">
+                  {t.tgAutoBackupLabel}
                 </span>
               </label>
             </div>

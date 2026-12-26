@@ -71,6 +71,17 @@ impl CaddyManager {
     }
 
     pub async fn sync(&self, sites: &[Site], settings: &AppSettings) -> Result<RenderedConfig> {
+        self.sync_with_custom(sites, settings, None).await
+    }
+
+    /// Validates and applies Caddy config; when `custom_override` is `Some`, validates with
+    /// the candidate `custom.caddy` content BEFORE writing `custom.caddy` or any site files.
+    pub async fn sync_with_custom(
+        &self,
+        sites: &[Site],
+        settings: &AppSettings,
+        custom_override: Option<&str>,
+    ) -> Result<RenderedConfig> {
         let _guard = self.sync_lock.lock().await;
         let sites_dir = self.config.sites_dir();
         let custom_path = self.config.custom_caddy_path();
@@ -84,7 +95,10 @@ impl CaddyManager {
             )?;
         }
 
-        let existing_custom = std::fs::read_to_string(&custom_path).unwrap_or_default();
+        let existing_custom = match custom_override {
+            Some(c) => c.to_string(),
+            None => std::fs::read_to_string(&custom_path).unwrap_or_default(),
+        };
         let rendered = render_all(
             sites,
             settings,
@@ -99,6 +113,17 @@ impl CaddyManager {
         }
 
         // Write files atomically on disk as persistent source of truth
+        if let Some(new_custom) = custom_override {
+            let content = if new_custom.trim().is_empty() {
+                "# Add your custom Caddyfile directives here. CaddyDaddy will never overwrite this file.\n"
+                    .to_string()
+            } else if new_custom.ends_with('\n') {
+                new_custom.to_string()
+            } else {
+                format!("{new_custom}\n")
+            };
+            write_atomic(&custom_path, &content)?;
+        }
         write_atomic(&self.config.caddyfile_path(), &rendered.main_caddyfile)?;
 
         let mut active_files = HashSet::new();

@@ -118,6 +118,79 @@ impl TelegramClient {
         Ok(())
     }
 
+    /// Sends a UTF-8 file attachment (e.g., JSON backup) via Telegram Bot API `sendDocument`.
+    pub async fn send_document(
+        &self,
+        token: &str,
+        chat_id: &str,
+        filename: &str,
+        content: &[u8],
+        caption_html: &str,
+    ) -> Result<()> {
+        let boundary = "----CaddyDaddyBoundary9e4b7c21";
+        let mut body = Vec::with_capacity(content.len() + 512);
+
+        let push_field = |buf: &mut Vec<u8>, name: &str, value: &str| {
+            buf.extend_from_slice(format!("--{boundary}\r\n").as_bytes());
+            buf.extend_from_slice(
+                format!("Content-Disposition: form-data; name=\"{name}\"\r\n\r\n").as_bytes(),
+            );
+            buf.extend_from_slice(value.as_bytes());
+            buf.extend_from_slice(b"\r\n");
+        };
+
+        push_field(&mut body, "chat_id", chat_id.trim());
+        push_field(&mut body, "caption", caption_html);
+        push_field(&mut body, "parse_mode", "HTML");
+
+        let safe_name: String = filename
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+            .collect();
+        let safe_name = if safe_name.is_empty() {
+            "caddydaddy-backup.json".to_string()
+        } else {
+            safe_name
+        };
+
+        body.extend_from_slice(format!("--{boundary}\r\n").as_bytes());
+        body.extend_from_slice(
+            format!(
+                "Content-Disposition: form-data; name=\"document\"; filename=\"{safe_name}\"\r\n\
+                 Content-Type: application/json\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+        body.extend_from_slice(content);
+        body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+
+        let url = format!("https://api.telegram.org/bot{}/sendDocument", token.trim());
+        let resp: TgResponse<serde_json::Value> = self
+            .client
+            .post(&url)
+            .header(
+                "Content-Type",
+                format!("multipart/form-data; boundary={boundary}"),
+            )
+            .timeout(Duration::from_secs(15))
+            .body(body)
+            .send()
+            .await
+            .context("failed to reach Telegram API")?
+            .json()
+            .await
+            .context("invalid Telegram sendDocument response")?;
+
+        if !resp.ok {
+            return Err(anyhow!(
+                "{}",
+                resp.description
+                    .unwrap_or_else(|| "Telegram sendDocument failed".into())
+            ));
+        }
+        Ok(())
+    }
+
     /// Verifies bot token, drops stale updates, then waits up to `timeout_secs` for the user
     /// to send `/start` (or any message) to their bot and automatically captures their `chat_id`.
     pub async fn pair_chat(&self, token: &str, timeout_secs: u64) -> Result<PairedChat> {

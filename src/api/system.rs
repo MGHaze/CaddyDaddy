@@ -1,11 +1,14 @@
 use axum::{
     extract::{Query, State},
+    http::{header, HeaderMap, HeaderValue},
+    response::IntoResponse,
     Json,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::api::{ApiError, AuthSession};
 use crate::auth::{hash_password, verify_password};
+use crate::backup::{self, BackupBundle, ImportOptions, ImportSummary};
 use crate::caddy::{render::render_all, CaddyStatus};
 use crate::config::VERSION;
 use crate::monitor::dns::{check_dns, detect_public_ip, DnsCheckResult};
@@ -35,6 +38,13 @@ pub struct UpdateSettingsRequest {
 #[derive(Deserialize)]
 pub struct DnsQuery {
     pub domain: String,
+}
+
+#[derive(Deserialize)]
+pub struct ImportBackupRequest {
+    pub backup: BackupBundle,
+    #[serde(default)]
+    pub options: ImportOptions,
 }
 
 pub async fn status(
@@ -220,4 +230,49 @@ pub async fn dns_check(
     let settings = state.store.load_settings()?;
     let result = check_dns(&state.http_client, &query.domain, &settings.vps_public_ip).await;
     Ok(Json(result))
+}
+
+pub async fn export_backup(
+    _auth: AuthSession,
+    State(state): State<AppState>,
+) -> Result<impl IntoResponse, ApiError> {
+    let bundle = backup::build_backup(&state.store, &state.config.custom_caddy_path())?;
+    let json = serde_json::to_string_pretty(&bundle)
+        .map_err(|e| ApiError::internal(e.to_string()))?;
+    let filename = backup::backup_filename();
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json; charset=utf-8"),
+    );
+    if let Ok(disp) = HeaderValue::from_str(&format!("attachment; filename=\"{filename}\"")) {
+        headers.insert(header::CONTENT_DISPOSITION, disp);
+    }
+    Ok((headers, format!("{json}\n")))
+}
+
+pub async fn import_backup(
+    _auth: AuthSession,
+    State(state): State<AppState>,
+    Json(req): Json<ImportBackupRequest>,
+) -> Result<Json<ImportSummary>, ApiError> {
+    let summary = backup::apply_import(&state.store, &state.caddy, req.backup, req.options)
+        .await
+        .map_err(|e| ApiError::bad_request(e.to_string()))?;
+    Ok(Json(summary))
+}
+
+pub async fn send_backup_telegram(
+    _auth: AuthSession,
+    State(state): State<AppState>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let sites = backup::send_backup_to_telegram(
+        &state.store,
+        &state.config,
+        &state.notifier,
+        Some("manual"),
+    )
+    .await
+    .map_err(|e| ApiError::bad_request(e.to_string()))?;
+    Ok(Json(serde_json::json!({ "ok": true, "sites": sites })))
 }

@@ -7,6 +7,7 @@ use reqwest::Client;
 use serde::Deserialize;
 
 use crate::api::{ApiError, AuthSession};
+use crate::backup;
 use crate::monitor::{
     check_single_site,
     checker::{fetch_page_sample, PageSampleResult},
@@ -107,8 +108,9 @@ pub async fn create(
     }
 
     if created.enabled {
-        spawn_delayed_site_check(state, created.clone());
+        spawn_delayed_site_check(state.clone(), created.clone());
     }
+    backup::spawn_auto_backup_if_enabled(state, "site_added");
 
     Ok((StatusCode::CREATED, Json(created)))
 }
@@ -152,8 +154,9 @@ pub async fn update(
     }
 
     if updated.enabled {
-        spawn_delayed_site_check(state, updated.clone());
+        spawn_delayed_site_check(state.clone(), updated.clone());
     }
+    backup::spawn_auto_backup_if_enabled(state, "site_updated");
 
     Ok(Json(updated))
 }
@@ -183,8 +186,9 @@ pub async fn toggle(
     }
 
     if updated.enabled {
-        spawn_delayed_site_check(state, updated.clone());
+        spawn_delayed_site_check(state.clone(), updated.clone());
     }
+    backup::spawn_auto_backup_if_enabled(state, "site_toggled");
 
     Ok(Json(updated))
 }
@@ -215,6 +219,7 @@ pub async fn remove(
         .map_err(|e| ApiError::bad_request(e.to_string()))?;
 
     state.store.with_conn(|c| sites::delete_site(c, &id))?;
+    backup::spawn_auto_backup_if_enabled(state, "site_deleted");
 
     Ok(StatusCode::NO_CONTENT)
 }

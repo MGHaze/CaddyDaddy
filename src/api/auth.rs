@@ -15,6 +15,7 @@ use crate::auth::{
     generate_session_token, hash_password, hash_token, verify_password, SESSION_COOKIE_NAME,
     SESSION_TTL_DAYS,
 };
+use crate::backup::{self, BackupBundle, ImportOptions};
 use crate::config::VERSION;
 use crate::monitor::dns::detect_public_ip;
 use crate::state::AppState;
@@ -37,6 +38,10 @@ pub struct SetupRequest {
     pub vps_public_ip: String,
     #[serde(default)]
     pub global_disable_http3: bool,
+    #[serde(default)]
+    pub backup: Option<BackupBundle>,
+    #[serde(default)]
+    pub backup_options: Option<ImportOptions>,
 }
 
 #[derive(Deserialize)]
@@ -109,24 +114,56 @@ pub async fn setup(
     };
 
     let pw_hash = hash_password(&req.password)?;
-    state.store.set_setting("admin_password_hash", &pw_hash)?;
-    state.store.set_setting("vps_public_ip", &ip)?;
-    state.store.set_setting("panel_domain", &panel_domain)?;
-    state.store.set_setting(
-        "global_disable_http3",
-        if req.global_disable_http3 {
-            "true"
-        } else {
-            "false"
-        },
-    )?;
-    state.store.set_setting("setup_completed", "true")?;
 
-    // Sync Caddy (best-effort if panel_domain was set; report error if invalid)
-    let updated_settings = state.store.load_settings()?;
-    let all_sites = state.store.with_conn(sites::list_sites)?;
-    if let Err(e) = state.caddy.sync(&all_sites, &updated_settings).await {
-        tracing::warn!("initial caddy sync warning: {e}");
+    // If restoring from a backup during initial setup, validate & apply the backup first
+    // so invalid backups abort cleanly before setup_completed is flipped to true.
+    if let Some(mut bundle) = req.backup {
+        // Respect any panel_domain / global_disable_http3 adjustments the user made in the wizard
+        bundle.settings.panel_domain = panel_domain.clone();
+        bundle.settings.global_disable_http3 = req.global_disable_http3;
+        let opts = req.backup_options.unwrap_or(ImportOptions {
+            mode: "replace".into(),
+            selected_domains: None,
+            import_settings: true,
+            import_custom_caddy: !bundle.custom_caddy.trim().is_empty(),
+            import_telegram: bundle.telegram.is_some(),
+        });
+        backup::apply_import(&state.store, &state.caddy, bundle, opts)
+            .await
+            .map_err(|e| ApiError::bad_request(e.to_string()))?;
+
+        state.store.set_setting("admin_password_hash", &pw_hash)?;
+        state.store.set_setting("vps_public_ip", &ip)?;
+        state.store.set_setting("panel_domain", &panel_domain)?;
+        state.store.set_setting(
+            "global_disable_http3",
+            if req.global_disable_http3 {
+                "true"
+            } else {
+                "false"
+            },
+        )?;
+        state.store.set_setting("setup_completed", "true")?;
+    } else {
+        state.store.set_setting("admin_password_hash", &pw_hash)?;
+        state.store.set_setting("vps_public_ip", &ip)?;
+        state.store.set_setting("panel_domain", &panel_domain)?;
+        state.store.set_setting(
+            "global_disable_http3",
+            if req.global_disable_http3 {
+                "true"
+            } else {
+                "false"
+            },
+        )?;
+        state.store.set_setting("setup_completed", "true")?;
+
+        // Sync Caddy (best-effort if panel_domain was set; report error if invalid)
+        let updated_settings = state.store.load_settings()?;
+        let all_sites = state.store.with_conn(sites::list_sites)?;
+        if let Err(e) = state.caddy.sync(&all_sites, &updated_settings).await {
+            tracing::warn!("initial caddy sync warning: {e}");
+        }
     }
 
     let (raw, hashed) = generate_session_token()?;

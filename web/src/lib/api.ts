@@ -21,6 +21,7 @@ export interface PublicSettings {
   telegram_chat_id: string;
   telegram_enabled: boolean;
   telegram_notify_updates: boolean;
+  telegram_auto_backup: boolean;
   monitor_interval_secs: number;
   failure_threshold: number;
 }
@@ -85,6 +86,63 @@ export interface PageSampleResult {
   suggestions: KeywordSuggestion[];
   sample: string;
   truncated: boolean;
+}
+
+export interface BackupSettings {
+  panel_domain: string;
+  global_disable_http3: boolean;
+  monitor_interval_secs: number;
+  failure_threshold: number;
+}
+
+export interface BackupTelegram {
+  bot_token: string;
+  chat_id: string;
+  enabled: boolean;
+  notify_updates: boolean;
+  auto_backup: boolean;
+}
+
+export interface BackupSite {
+  domain: string;
+  upstream: string;
+  enabled: boolean;
+  upstream_scheme: "http" | "https";
+  tls_insecure_skip_verify: boolean;
+  pass_host_header: "preserve" | "upstream";
+  disable_http3: boolean | null;
+  enable_compression: boolean;
+  redirect_www?: boolean | null;
+  health_check_path?: string;
+  health_check_keyword?: string;
+  custom_directives?: string;
+}
+
+export interface BackupBundle {
+  schema_version: number;
+  app_version?: string;
+  exported_at?: string;
+  settings?: BackupSettings;
+  telegram?: BackupTelegram | null;
+  custom_caddy?: string;
+  sites: BackupSite[];
+}
+
+export interface ImportOptions {
+  mode: "merge" | "replace";
+  selected_domains?: string[] | null;
+  import_settings: boolean;
+  import_custom_caddy: boolean;
+  import_telegram: boolean;
+}
+
+export interface ImportSummary {
+  added: number;
+  updated: number;
+  removed: number;
+  settings_applied: boolean;
+  custom_caddy_applied: boolean;
+  telegram_applied: boolean;
 }
 
 export interface DnsCheckResult {
@@ -159,6 +217,8 @@ export const api = {
     panel_domain: string;
     vps_public_ip: string;
     global_disable_http3: boolean;
+    backup?: BackupBundle;
+    backup_options?: ImportOptions;
   }) => request<{ ok: boolean }>("/api/auth/setup", { method: "POST", body: JSON.stringify(body) }),
   login: (password: string) =>
     request<{ ok: boolean }>("/api/auth/login", {
@@ -176,6 +236,24 @@ export const api = {
   detectIp: () => request<{ vps_public_ip: string }>("/api/system/detect-ip", { method: "POST" }),
   syncCaddy: () => request<{ ok: boolean }>("/api/system/sync", { method: "POST" }),
   previewCaddyfile: () => request<{ caddyfile: string; path: string }>("/api/system/caddyfile"),
+  exportBackup: async (): Promise<{ blob: Blob; filename: string }> => {
+    const res = await fetch("/api/backup/export", { credentials: "same-origin" });
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(text || `HTTP ${res.status}`);
+    }
+    const disp = res.headers.get("Content-Disposition") ?? "";
+    const match = disp.match(/filename="([^"]+)"/);
+    const filename = match?.[1] || "caddydaddy-backup.json";
+    return { blob: await res.blob(), filename };
+  },
+  importBackup: (backup: BackupBundle, options: ImportOptions) =>
+    request<ImportSummary>("/api/backup/import", {
+      method: "POST",
+      body: JSON.stringify({ backup, options }),
+    }),
+  sendBackupTelegram: () =>
+    request<{ ok: boolean; sites: number }>("/api/backup/telegram", { method: "POST" }),
   dnsCheck: (domain: string) =>
     request<DnsCheckResult>(`/api/dns-check?domain=${encodeURIComponent(domain)}`),
 
@@ -214,6 +292,7 @@ export const api = {
     chat_id?: string;
     enabled: boolean;
     notify_updates?: boolean;
+    auto_backup?: boolean;
   }) => request<PublicSettings>("/api/telegram", { method: "PUT", body: JSON.stringify(body) }),
   testTelegram: () => request<{ ok: boolean }>("/api/telegram/test", { method: "POST" }),
   disconnectTelegram: () => request<void>("/api/telegram", { method: "DELETE" }),

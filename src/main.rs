@@ -1,5 +1,6 @@
 mod api;
 mod auth;
+mod backup;
 mod caddy;
 mod config;
 mod monitor;
@@ -88,6 +89,29 @@ enum Commands {
         /// New password (min 6 characters)
         password: String,
     },
+    /// Export sites, settings, custom.caddy, and Telegram config to JSON
+    Export {
+        /// Optional output file path (prints to stdout if omitted)
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
+    /// Import configuration from a CaddyDaddy JSON backup
+    Import {
+        /// Path to backup JSON file
+        file: PathBuf,
+        /// Replace existing sites instead of merging by domain
+        #[arg(long, default_value_t = false)]
+        replace: bool,
+        /// Skip importing global settings (panel domain, HTTP/3, monitor)
+        #[arg(long, default_value_t = false)]
+        no_settings: bool,
+        /// Skip importing custom.caddy
+        #[arg(long, default_value_t = false)]
+        no_custom_caddy: bool,
+        /// Skip importing Telegram settings
+        #[arg(long, default_value_t = false)]
+        no_telegram: bool,
+    },
     /// Print version info
     Version,
 }
@@ -118,6 +142,70 @@ async fn main() -> Result<()> {
             store.set_setting("setup_completed", "true")?;
             store.clear_all_sessions()?;
             println!("Admin password updated and existing sessions cleared.");
+            return Ok(());
+        }
+        Some(Commands::Export { output }) => {
+            let store = Store::open(&cli.data_dir.join("caddydaddy.db"))?;
+            let custom_path = cli.caddy_dir.join("custom.caddy");
+            let bundle = backup::build_backup(&store, &custom_path)?;
+            let json = serde_json::to_string_pretty(&bundle)?;
+            if let Some(path) = output {
+                std::fs::write(&path, format!("{json}\n"))
+                    .with_context(|| format!("failed to write {}", path.display()))?;
+                println!(
+                    "Exported {} site(s) to {}",
+                    bundle.sites.len(),
+                    path.display()
+                );
+            } else {
+                println!("{json}");
+            }
+            return Ok(());
+        }
+        Some(Commands::Import {
+            file,
+            replace,
+            no_settings,
+            no_custom_caddy,
+            no_telegram,
+        }) => {
+            let raw = std::fs::read_to_string(&file)
+                .with_context(|| format!("failed to read {}", file.display()))?;
+            let bundle: backup::BackupBundle = serde_json::from_str(&raw)
+                .with_context(|| format!("invalid backup JSON in {}", file.display()))?;
+            let config = AppConfig {
+                listen_addr: "127.0.0.1:2020".into(),
+                data_dir: cli.data_dir,
+                caddy_dir: cli.caddy_dir,
+                caddy_admin_url: cli.caddy_admin,
+                mock_caddy: cli.mock_caddy,
+                github_repo: cli.github_repo,
+                service_name: cli.service_name,
+            };
+            let store = Store::open(&config.db_path())?;
+            let caddy = CaddyManager::new(config)?;
+            let summary = backup::apply_import(
+                &store,
+                &caddy,
+                bundle,
+                backup::ImportOptions {
+                    mode: if replace { "replace" } else { "merge" }.into(),
+                    selected_domains: None,
+                    import_settings: !no_settings,
+                    import_custom_caddy: !no_custom_caddy,
+                    import_telegram: !no_telegram,
+                },
+            )
+            .await?;
+            println!(
+                "Import complete: {} added, {} updated, {} removed (settings={}, custom.caddy={}, telegram={})",
+                summary.added,
+                summary.updated,
+                summary.removed,
+                summary.settings_applied,
+                summary.custom_caddy_applied,
+                summary.telegram_applied
+            );
             return Ok(());
         }
         Some(Commands::Update { check }) => {
